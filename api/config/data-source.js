@@ -8,9 +8,9 @@ const AppDataSource = new DataSource({
   ssl: { 
     rejectUnauthorized: false
   },
-  synchronize: true,
+  synchronize: false,
   logging: true,
   entities: [UserEntity],
 });
 
-export default AppDataSource;
+export { AppDataSource };
