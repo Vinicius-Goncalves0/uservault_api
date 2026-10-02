@@ -19,5 +19,9 @@ export const UserEntity = new EntitySchema({
       type: "timestamptz",
       default: () => "CURRENT_TIMESTAMP",
     },
+    role: {
+      type: "varchar",
+      default: "user",
+    },
   },
 });

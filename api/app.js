@@ -1,9 +1,10 @@
 import express, { json } from 'express';
 import 'dotenv/config';
+
 import { AppDataSource } from './config/data-source.js';
 
-import { usersRouter } from './router/users.js';
-import { indexRouter } from './router/index.js';
+import { usersRouter } from './router/usersRouter.js';
+import { indexRouter } from './router/indexRouter.js';
 
 const app = express();
 app.use(json());
