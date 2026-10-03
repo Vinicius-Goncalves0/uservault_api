@@ -17,7 +17,7 @@ export async function auth(name, password) {
         return null;
     }
 
-    const payload = { id: user.id, name: user.name };
+    const payload = { id: user.id, name: user.name, role: user.role };
 
     const token = jwt.sign(payload, process.env.JWT_SECRET, {
         expiresIn: '1h'

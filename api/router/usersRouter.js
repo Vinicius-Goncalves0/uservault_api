@@ -48,9 +48,10 @@ usersRouter.get('/all', validateAuth, async (req, res) => {
 usersRouter.patch('/:id', validateAuth, async (req, res) => {
   const id = Number(req.params.id);
   const idLoggedUser = req.loggedUser.id;
+  const roleLoggedUser = req.loggedUser.role;
 
-  if (idLoggedUser !== id) {
-    return res.status(403).json({ error: "Access denied! You can only delete your own account.." });
+  if (idLoggedUser !== id && roleLoggedUser !== 'admin') {
+    return res.status(403).json({ error: 'Access denied! You can only update your own account.' });
   }
 
   const { name, password } = req.body ?? {};
@@ -82,9 +83,10 @@ usersRouter.patch('/:id', validateAuth, async (req, res) => {
 usersRouter.delete('/:id', validateAuth, async (req, res) => {
   const id = Number(req.params.id);
   const idLoggedUser = req.loggedUser.id;
+  const roleLoggedUser = req.loggedUser.role;
 
-  if (idLoggedUser !== id) {
-    return res.status(403).json({ error: "Access denied! You can only delete your own account.." });
+  if (idLoggedUser !== id && roleLoggedUser !== 'admin') {
+    return res.status(403).json({ error: 'Access denied! You can only delete your own account.' });
   }
 
   try {
