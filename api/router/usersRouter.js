@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { createUser, findAllUsers, updateUser, deleteUserById } from '../service/usersService.js';
+import { validateAuth } from '../service/authMiddleware.js'
 
 const usersRouter = Router();
 
@@ -24,7 +25,7 @@ usersRouter.post('/', async (req, res) => {
   }
 });
 
-usersRouter.get('/all', async (req, res) => {
+usersRouter.get('/all', validateAuth, async (req, res) => {
   try {
     const users = await findAllUsers();
 
@@ -41,7 +42,7 @@ usersRouter.get('/all', async (req, res) => {
   }
 });
 
-usersRouter.patch('/:id', async (req, res) => {
+usersRouter.patch('/:id', validateAuth, async (req, res) => {
   const id = Number(req.params.id);
 
   const { name, password } = req.body ?? {};
@@ -69,8 +70,10 @@ usersRouter.patch('/:id', async (req, res) => {
 
 });
 
-usersRouter.delete('/:id', async (req, res) => {
+usersRouter.delete('/:id', validateAuth, async (req, res) => {
   const id = Number(req.params.id);
+
+
 
   try {
     const result = await deleteUserById(id);

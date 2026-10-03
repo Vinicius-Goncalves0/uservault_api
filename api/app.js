@@ -5,6 +5,7 @@ import { AppDataSource } from './config/data-source.js';
 
 import { usersRouter } from './router/usersRouter.js';
 import { indexRouter } from './router/indexRouter.js';
+import { authRouter } from './router/authRouter.js';
 
 const app = express();
 app.use(json());
@@ -25,3 +26,4 @@ AppDataSource.initialize()
 
 app.use('/user', usersRouter);
 app.use('/', indexRouter);
+app.use('/auth', authRouter);
