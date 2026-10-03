@@ -4,6 +4,7 @@ import { validateAuth } from '../service/authMiddleware.js'
 
 const usersRouter = Router();
 
+//create new user
 usersRouter.post('/', async (req, res) => {
   const { name, password } = req.body ?? {};
   const validationError = validateRulesNamePassword(name, password);
@@ -25,6 +26,7 @@ usersRouter.post('/', async (req, res) => {
   }
 });
 
+//get all users
 usersRouter.get('/all', validateAuth, async (req, res) => {
   try {
     const users = await findAllUsers();
@@ -42,8 +44,14 @@ usersRouter.get('/all', validateAuth, async (req, res) => {
   }
 });
 
+//update user
 usersRouter.patch('/:id', validateAuth, async (req, res) => {
   const id = Number(req.params.id);
+  const idLoggedUser = req.loggedUser.id;
+
+  if (idLoggedUser !== id) {
+    return res.status(403).json({ error: "Access denied! You can only delete your own account.." });
+  }
 
   const { name, password } = req.body ?? {};
   const validationError = validateRulesNamePassword(name, password);
@@ -70,10 +78,14 @@ usersRouter.patch('/:id', validateAuth, async (req, res) => {
 
 });
 
+//delete user
 usersRouter.delete('/:id', validateAuth, async (req, res) => {
   const id = Number(req.params.id);
+  const idLoggedUser = req.loggedUser.id;
 
-
+  if (idLoggedUser !== id) {
+    return res.status(403).json({ error: "Access denied! You can only delete your own account.." });
+  }
 
   try {
     const result = await deleteUserById(id);
