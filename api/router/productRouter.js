@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from 'zod';
-import { } from "../service/productService";
+import { createProduct, readAllProducts, updateProduct, deleteProduct } from "../service/productService";
 
 const productRouter = Router();
 
@@ -13,6 +13,22 @@ productRouter.post('/', async (req, res) => {
   }
 
   const { name, price } = req.body ?? {};
+
+  try {
+    const product = await createProduct({ name, price })
+
+    res.status(201).json({
+      id: product.id,
+      name: product.name,
+      price: new Intl.NumberFormat('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+      }).format(product.price),
+    });
+  } catch (error) {
+    console.error('Error creating product:', product);
+    return res.status(500).json({ error: 'Failed to create product' });
+  }
 });
 
 //read product
