@@ -6,6 +6,7 @@ import { AppDataSource } from './config/data-source.js';
 import { usersRouter } from './router/usersRouter.js';
 import { indexRouter } from './router/indexRouter.js';
 import { authRouter } from './router/authRouter.js';
+import { productRouter } from './router/productRouter.js';
 
 const app = express();
 app.use(json());
@@ -24,6 +25,15 @@ AppDataSource.initialize()
     console.error("Error during Data Source initialization:", err);
   });
 
-app.use('/user', usersRouter);
 app.use('/', indexRouter);
 app.use('/auth', authRouter);
+app.use('/users', usersRouter);
+app.use('/products', productRouter);
+
+app.use((err, req, res, next) => {
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({ error: 'Invalid JSON body' });
+  }
+
+  next(err);
+});

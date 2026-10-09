@@ -1,7 +1,7 @@
 import { EntitySchema } from 'typeorm';
 
-export const UserEntity = new EntitySchema({
-  name: "User",
+export const userEntity = new EntitySchema({
+  name: "Users",
   tableName: "users",
   columns: {
     id: {

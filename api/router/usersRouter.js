@@ -1,20 +1,25 @@
 import { Router } from 'express';
-import { createUser, findAllUsers, updateUser, deleteUserById } from '../service/usersService.js';
-import { validateAuth } from '../service/authMiddleware.js'
+
+import { validateAuth } from '../middleware/authMiddleware.js';
+import { createUserSchema, updateUserSchema } from '../validator/user/userSchema.js';
+import { isValidId, canManageUser} from "../validator/user/userValidator.js";
+
+import * as usersService from '../service/usersService.js';
 
 const usersRouter = Router();
 
 //create new user
 usersRouter.post('/', async (req, res) => {
-  const { name, password } = req.body ?? {};
-  const validationError = validateRulesNamePassword(name, password);
+  const result = createUserSchema.safeParse(req.body);
 
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
+  if (!result.success) {
+    return res.status(400).json({ error: result.error.issues[0].message });
   }
 
+  const { name, password } = result.data;
+
   try {
-    const user = await createUser({ name, password });
+    const user = await usersService.createUser({ name, password });
 
     res.status(201).json({
       id: user.id,
@@ -29,7 +34,7 @@ usersRouter.post('/', async (req, res) => {
 //get all users
 usersRouter.get('/all', validateAuth, async (req, res) => {
   try {
-    const users = await findAllUsers();
+    const users = await usersService.readAllUsers();
 
     if (users.length === 0) {
       return res.status(404).json({ error: 'No users found.' });
@@ -47,22 +52,25 @@ usersRouter.get('/all', validateAuth, async (req, res) => {
 //update user
 usersRouter.patch('/:id', validateAuth, async (req, res) => {
   const id = Number(req.params.id);
-  const idLoggedUser = req.loggedUser.id;
-  const roleLoggedUser = req.loggedUser.role;
 
-  if (idLoggedUser !== id && roleLoggedUser !== 'admin') {
+  if (!isValidId(id)) {
+    return res.status(400).json({ error: 'Invalid user id' });
+  }
+
+  if (!canManageUser(id, req.loggedUser)) {
     return res.status(403).json({ error: 'Access denied! You can only update your own account.' });
   }
 
-  const { name, password } = req.body ?? {};
-  const validationError = validateRulesNamePassword(name, password);
+  const result = updateUserSchema.safeParse(req.body);
 
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
+  if (!result.success) {
+    return res.status(400).json({ error: result.error.issues[0].message });
   }
 
+  const { name, password } = result.data;
+
   try {
-    const user = await updateUser(id, req.body);
+    const user = await usersService.updateUser(id, { name, password });
 
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
@@ -82,15 +90,17 @@ usersRouter.patch('/:id', validateAuth, async (req, res) => {
 //delete user
 usersRouter.delete('/:id', validateAuth, async (req, res) => {
   const id = Number(req.params.id);
-  const idLoggedUser = req.loggedUser.id;
-  const roleLoggedUser = req.loggedUser.role;
 
-  if (idLoggedUser !== id && roleLoggedUser !== 'admin') {
+  if (!isValidId(id)) {
+    return res.status(400).json({ error: 'Invalid user id' });
+  }
+
+  if (!canManageUser(id, req.loggedUser)) {
     return res.status(403).json({ error: 'Access denied! You can only delete your own account.' });
   }
 
   try {
-    const result = await deleteUserById(id);
+    const result = await usersService.deleteUserById(id);
 
     if (result.affected === 0) {
       return res.status(404).json({ error: 'User not found' });
@@ -102,23 +112,5 @@ usersRouter.delete('/:id', validateAuth, async (req, res) => {
     return res.status(500).json({ error: 'Failed to delete user' });
   }
 });
-
-function validateRulesNamePassword(name, password) {
-  if (typeof name !== 'string' || typeof password !== 'string') {
-    return 'Name and password are required';
-  }
-
-  const invalidRule = [
-    [/\p{N}/u.test(name), 'Name must not contain numbers'],
-    [name.length <= 3 || name.length >= 100, 'Name must be between 4 and 99 characters long'],
-    [password.length < 6 || password.length > 16, 'Password must be between 6 and 16 characters long'],
-    [!/[A-Z]/.test(password), 'Password must contain an uppercase letter'],
-    [!/[a-z]/.test(password), 'Password must contain a lowercase letter'],
-    [!/\d/.test(password), 'Password must contain a number'],
-    [!/[^A-Za-z0-9\s]/.test(password), 'Password must contain a symbol'],
-  ].find(([isInvalid]) => isInvalid);
-
-  return invalidRule?.[1] ?? null;
-}
 
 export { usersRouter };
