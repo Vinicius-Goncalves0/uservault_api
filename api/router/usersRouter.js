@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { z } from 'zod';
+
 import { createUser, findAllUsers, updateUser, deleteUserById } from '../service/usersService.js';
 import { validateAuth } from '../service/authMiddleware.js'
 
@@ -6,12 +8,15 @@ const usersRouter = Router();
 
 //create new user
 usersRouter.post('/', async (req, res) => {
-  const { name, password } = req.body ?? {};
-  const validationError = validateRulesNamePassword(name, password);
+  const result = userSchema.safeParse(req.body);
 
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
+  if (!result.success) {
+    return res.status(400).json({
+      errors: result.error.issues,
+    });
   }
+
+  const { name, password } = req.body ?? {};
 
   try {
     const user = await createUser({ name, password });
@@ -54,15 +59,18 @@ usersRouter.patch('/:id', validateAuth, async (req, res) => {
     return res.status(403).json({ error: 'Access denied! You can only update your own account.' });
   }
 
-  const { name, password } = req.body ?? {};
-  const validationError = validateRulesNamePassword(name, password);
+  const result = userSchema.safeParse(req.body);
 
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
+  if (!result.success) {
+    return res.status(400).json({
+      errors: result.error.issues,
+    });
   }
 
+  const { name, password } = req.body ?? {};
+
   try {
-    const user = await updateUser(id, req.body);
+    const user = await updateUser(id, { name, password });
 
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
@@ -103,22 +111,23 @@ usersRouter.delete('/:id', validateAuth, async (req, res) => {
   }
 });
 
-function validateRulesNamePassword(name, password) {
-  if (typeof name !== 'string' || typeof password !== 'string') {
-    return 'Name and password are required';
-  }
+const userSchema = z.object({
+  name: z
+    .string({ error: 'Name and password are required' })
+    .refine((name) => name.trim().length > 0, 'Name and password are required')
+    .refine((name) => !/\p{N}/u.test(name), 'Name must not contain numbers')
+    .min(3, 'Name must be between 3 and 99 characters long')
+    .max(99, 'Name must be between 3 and 99 characters long'),
 
-  const invalidRule = [
-    [/\p{N}/u.test(name), 'Name must not contain numbers'],
-    [name.length <= 3 || name.length >= 100, 'Name must be between 4 and 99 characters long'],
-    [password.length < 6 || password.length > 16, 'Password must be between 6 and 16 characters long'],
-    [!/[A-Z]/.test(password), 'Password must contain an uppercase letter'],
-    [!/[a-z]/.test(password), 'Password must contain a lowercase letter'],
-    [!/\d/.test(password), 'Password must contain a number'],
-    [!/[^A-Za-z0-9\s]/.test(password), 'Password must contain a symbol'],
-  ].find(([isInvalid]) => isInvalid);
-
-  return invalidRule?.[1] ?? null;
-}
+  password: z
+    .string({ error: 'Name and password are required' })
+    .refine((password) => password.trim().length > 0, 'Name and password are required')
+    .min(6, 'Password must be between 6 and 16 characters long')
+    .max(16, 'Password must be between 6 and 16 characters long')
+    .regex(/[A-Z]/, 'Password must contain an uppercase letter')
+    .regex(/[a-z]/, 'Password must contain a lowercase letter')
+    .regex(/\d/, 'Password must contain a number')
+    .regex(/[^A-Za-z0-9\s]/, 'Password must contain a symbol'),
+});
 
 export { usersRouter };

@@ -1,7 +1,7 @@
 import bcrypt from 'bcrypt';
 import { AppDataSource } from '../config/data-source.js';
 
-const userRepo = AppDataSource.getRepository('User');
+const userRepo = AppDataSource.getRepository('Users');
 
 export async function createUser({ name, password }) {
   const hashedPassword = await bcrypt.hash(password, 10);
@@ -10,8 +10,12 @@ export async function createUser({ name, password }) {
   return userRepo.save(newUser);
 }
 
+export async function readAllUsers() {
+  return userRepo.find();
+}
+
 export async function updateUser(id, { name, password }) {
-  const user = await userRepo.findOneBy({ id });
+  const user = await userRepo.findOneBy(id);
 
   if (!user) {
     return null;
@@ -28,10 +32,6 @@ export async function updateUser(id, { name, password }) {
   return userRepo.save(user);
 }
 
-export async function findAllUsers() {
-  return userRepo.find();
-}
-
 export async function deleteUserById(id) {
-    return userRepo.delete({ id });
+    return userRepo.delete(id);
 }

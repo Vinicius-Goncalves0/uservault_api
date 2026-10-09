@@ -1,6 +1,8 @@
 import { DataSource } from 'typeorm';
 import 'dotenv/config';
-import { UserEntity } from '../model/UserEntity.js';
+
+import { userEntity } from '../model/userEntity.js';
+import { productEntity } from '../model/productEntity.js';
 
 const AppDataSource = new DataSource({
   type: "postgres",
@@ -10,7 +12,7 @@ const AppDataSource = new DataSource({
   },
   synchronize: false,
   logging: true,
-  entities: [UserEntity],
+  entities: [userEntity, productEntity],
 });
 
 export { AppDataSource };
