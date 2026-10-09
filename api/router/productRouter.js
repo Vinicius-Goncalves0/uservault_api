@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { z } from 'zod';
+
+import { createProductSchema } from '../validator/product/productSchema.js'
 
 import { createProduct } from "../service/productService.js";
 
@@ -7,7 +8,7 @@ const productRouter = Router();
 
 //create new product
 productRouter.post('/', async (req, res) => {
-  const result = productSchema.safeParse(req.body);
+  const result = createProductSchema.safeParse(req.body);
 
   if (!result.success) {
     return res.status(400).json({ message: 'Name and price are required.' });
@@ -40,15 +41,5 @@ productRouter.patch('/:id', async (req, res) => { });
 
 //delete product
 productRouter.delete('/:id', async (req, res) => { });
-
-const productSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1),
-  price: z
-    .number()
-    .nonnegative(),
-});
 
 export { productRouter };

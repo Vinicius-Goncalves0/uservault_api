@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { z } from 'zod';
+
+import { authSchema } from '../validator/auth/authSchema.js'
 
 import { auth } from '../service/authService.js';
 
@@ -30,18 +31,6 @@ authRouter.post('/', async (req, res) => {
     console.error('Error during authentication:', error);
     res.status(500).json({ error: 'Authentication failed' });
   }
-});
-
-const authSchema = z.object({
-  name: z
-    .string({ error: 'Name and password are required' })
-    .trim()
-    .min(1, 'Name and password are required'),
-
-  password: z
-    .string({ error: 'Name and password are required' })
-    .trim()
-    .min(1, 'Name and password are required'),
 });
 
 export { authRouter }
