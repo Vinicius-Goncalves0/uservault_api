@@ -13,7 +13,9 @@ export const productEntity = new EntitySchema({
       type: "varchar",
     },
     price: {
-      type: "int",
+      type: 'numeric',
+      precision: 10,
+      scale: 2,
     },
     created_at: {
       type: "timestamptz",
