@@ -1,14 +1,18 @@
 import { Router } from 'express';
+import { z } from 'zod';
+
 import { auth } from '../service/authService.js';
 
 const authRouter = Router();
 
 authRouter.post('/', async (req, res) => {
-  const { name, password } = req.body ?? {};
+  const result = authSchema.safeParse(req.body);
 
-  if (typeof name !== 'string' || typeof password !== 'string') {
-    return res.status(400).json({ error: 'Name and password are required' });
+  if (!result.success) {
+    return res.status(400).json({ error: result.error.issues[0].message });
   }
+
+  const { name, password } = result.data;
 
   try {
     const token = await auth(name, password);
@@ -26,6 +30,18 @@ authRouter.post('/', async (req, res) => {
     console.error('Error during authentication:', error);
     res.status(500).json({ error: 'Authentication failed' });
   }
+});
+
+const authSchema = z.object({
+  name: z
+    .string({ error: 'Name and password are required' })
+    .trim()
+    .min(1, 'Name and password are required'),
+
+  password: z
+    .string({ error: 'Name and password are required' })
+    .trim()
+    .min(1, 'Name and password are required'),
 });
 
 export { authRouter }

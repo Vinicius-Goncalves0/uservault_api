@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
 import { AppDataSource } from '../config/data-source.js';
 
-const userRepo = AppDataSource.getRepository('User');
+const userRepo = AppDataSource.getRepository('Users');
 
 export async function auth(name, password) {
     const user = await userRepo.findOneBy({ name });

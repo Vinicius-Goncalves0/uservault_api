@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from 'zod';
-import { createProduct, readAllProducts, updateProduct, deleteProduct } from "../service/productService";
+
+import { createProduct } from "../service/productService.js";
 
 const productRouter = Router();
 
@@ -12,7 +13,7 @@ productRouter.post('/', async (req, res) => {
     return res.status(400).json({ message: 'Name and price are required.' });
   }
 
-  const { name, price } = req.body ?? {};
+  const { name, price } = result.data;
 
   try {
     const product = await createProduct({ name, price })
@@ -41,8 +42,13 @@ productRouter.patch('/:id', async (req, res) => { });
 productRouter.delete('/:id', async (req, res) => { });
 
 const productSchema = z.object({
-  name: z.string().trim().min(1),
-  price: z.number().nonnegative(),
+  name: z
+    .string()
+    .trim()
+    .min(1),
+  price: z
+    .number()
+    .nonnegative(),
 });
 
 export { productRouter };

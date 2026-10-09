@@ -15,7 +15,7 @@ export async function readAllUsers() {
 }
 
 export async function updateUser(id, { name, password }) {
-  const user = await userRepo.findOneBy(id);
+  const user = await userRepo.findOneBy({ id });
 
   if (!user) {
     return null;
@@ -33,5 +33,5 @@ export async function updateUser(id, { name, password }) {
 }
 
 export async function deleteUserById(id) {
-    return userRepo.delete(id);
+  return userRepo.delete({ id });
 }

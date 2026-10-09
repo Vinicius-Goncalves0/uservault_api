@@ -1,4 +1,4 @@
-import { AppDataSource } from "../config/data-source";
+import { AppDataSource } from "../config/data-source.js";
 
 const productRepo = AppDataSource.getRepository('Products');
 
