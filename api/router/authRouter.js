@@ -1,19 +1,14 @@
 import { Router } from 'express';
 
-import { authSchema } from '../validator/auth/authSchema.js'
+import { authSchema } from '../validator/schema/authSchema.js';
+import { validateBody } from '../validator/validator.js';
 
 import { auth } from '../service/authService.js';
 
 const authRouter = Router();
 
-authRouter.post('/', async (req, res) => {
-  const result = authSchema.safeParse(req.body);
-
-  if (!result.success) {
-    return res.status(400).json({ error: result.error.issues[0].message });
-  }
-
-  const { name, password } = result.data;
+authRouter.post('/', validateBody(authSchema), async (req, res) => {
+  const { name, password } = req.body;
 
   try {
     const token = await auth(name, password);
