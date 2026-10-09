@@ -8,7 +8,7 @@ export const createProductSchema = z.object({
     .max(99, 'Product name must be between 3 and 99 characters long'),
 
   price: z
-    .number({ error: 'Product name and price are required' })
+    .number({ error: 'Product price must be a number' })
     .positive('Price must be greater than 0'),
 });
 
@@ -21,7 +21,7 @@ export const updateProductSchema = z.object({
     .optional(),
 
   price: z
-    .number()
+    .number({ error: 'Product price must be a number' })
     .positive('Price must be greater than 0')
     .optional(),
 }).refine(

@@ -17,7 +17,7 @@ productRouter.post('/', validateAuth, async (req, res) => {
   const result = createProductSchema.safeParse(req.body);
 
   if (!result.success) {
-    return res.status(400).json({ message: 'Name and price are required.' });
+    return res.status(400).json({ error: result.error.issues[0].message });
   }
 
   const { name, price } = result.data;
