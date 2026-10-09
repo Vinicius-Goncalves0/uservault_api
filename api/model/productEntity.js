@@ -17,6 +17,9 @@ export const productEntity = new EntitySchema({
       precision: 10,
       scale: 2,
     },
+    quantity: {
+      type: 'int4',
+    },
     created_at: {
       type: "timestamptz",
       default: () => "CURRENT_TIMESTAMP",

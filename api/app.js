@@ -7,6 +7,7 @@ import { usersRouter } from './router/usersRouter.js';
 import { indexRouter } from './router/indexRouter.js';
 import { authRouter } from './router/authRouter.js';
 import { productRouter } from './router/productRouter.js';
+import { stockRouter } from './router/stockRouter.js'
 
 const app = express();
 app.use(json());
@@ -29,6 +30,7 @@ app.use('/', indexRouter);
 app.use('/auth', authRouter);
 app.use('/users', usersRouter);
 app.use('/products', productRouter);
+app.use('/products', stockRouter);
 
 app.use((err, req, res, next) => {
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
