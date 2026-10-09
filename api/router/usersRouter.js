@@ -1,8 +1,8 @@
 import { Router } from 'express';
 
-import { validateAuth } from '../middleware/authMiddleware.js'
+import { validateAuth } from '../middleware/authMiddleware.js';
 import { createUserSchema, updateUserSchema } from '../validator/user/userSchema.js';
-import * as userValidator from "../validator/user/userValidator.js"
+import { isValidId, canManageUser} from "../validator/user/userValidator.js";
 
 import * as usersService from '../service/usersService.js';
 
@@ -53,11 +53,11 @@ usersRouter.get('/all', validateAuth, async (req, res) => {
 usersRouter.patch('/:id', validateAuth, async (req, res) => {
   const id = Number(req.params.id);
 
-  if (!userValidator.isValidId(id)) {
+  if (!isValidId(id)) {
     return res.status(400).json({ error: 'Invalid user id' });
   }
 
-  if (!userValidator.canManageUser(id, req.loggedUser)) {
+  if (!canManageUser(id, req.loggedUser)) {
     return res.status(403).json({ error: 'Access denied! You can only update your own account.' });
   }
 
@@ -91,11 +91,11 @@ usersRouter.patch('/:id', validateAuth, async (req, res) => {
 usersRouter.delete('/:id', validateAuth, async (req, res) => {
   const id = Number(req.params.id);
 
-  if (!userValidator.isValidId(id)) {
+  if (!isValidId(id)) {
     return res.status(400).json({ error: 'Invalid user id' });
   }
 
-  if (!userValidator.canManageUser(id, req.loggedUser)) {
+  if (!canManageUser(id, req.loggedUser)) {
     return res.status(403).json({ error: 'Access denied! You can only delete your own account.' });
   }
 

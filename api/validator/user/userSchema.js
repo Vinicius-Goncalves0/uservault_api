@@ -2,14 +2,14 @@ import { z } from 'zod';
 
 export const createUserSchema = z.object({
   name: z
-    .string({ error: 'Name and password are required' })
+    .string()
     .refine((name) => name.trim().length > 0, 'Name and password are required')
     .refine((name) => !/\p{N}/u.test(name), 'Name must not contain numbers')
     .min(3, 'Name must be between 3 and 99 characters long')
     .max(99, 'Name must be between 3 and 99 characters long'),
 
   password: z
-    .string({ error: 'Name and password are required' })
+    .string()
     .refine((password) => password.trim().length > 0, 'Name and password are required')
     .min(6, 'Password must be between 6 and 16 characters long')
     .max(16, 'Password must be between 6 and 16 characters long')

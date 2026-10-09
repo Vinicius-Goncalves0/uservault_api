@@ -12,7 +12,7 @@ export async function readAllProducts() {
 };
 
 export async function updateProduct(id, { name, price }) {
-  const product = productRepo.findOneBy(id);
+  const product = await productRepo.findOneBy({ id });
 
   if (!product) {
     return null;
