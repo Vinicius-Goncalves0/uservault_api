@@ -1,13 +1,19 @@
 import { Router } from "express";
 
 import { createProductSchema } from '../validator/product/productSchema.js'
+import { canManageProduct } from '../validator/product/productValidator.js'
+import { validateAuth } from '../middleware/authMiddleware.js'
 
 import { createProduct } from "../service/productService.js";
 
 const productRouter = Router();
 
 //create new product
-productRouter.post('/', async (req, res) => {
+productRouter.post('/', validateAuth, async (req, res) => {
+  if (!canManageProduct(req.loggedUser)) {
+    return res.status(403).json({ error: 'Access denied!' });
+  }
+
   const result = createProductSchema.safeParse(req.body);
 
   if (!result.success) {

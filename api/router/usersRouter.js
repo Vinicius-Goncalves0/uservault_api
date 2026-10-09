@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-import { validateAuth } from '../service/authMiddleware.js'
+import { validateAuth } from '../middleware/authMiddleware.js'
 import { createUserSchema, updateUserSchema } from '../validator/user/userSchema.js';
 import * as userValidator from "../validator/user/userValidator.js"
 
