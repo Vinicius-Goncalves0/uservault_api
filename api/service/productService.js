@@ -4,15 +4,17 @@ const productRepo = AppDataSource.getRepository('Products');
 
 export async function createProduct({ name, price }) {
   const newProduct = productRepo.create({ name, price });
-  return productRepo.save(newProduct);
+  const savedProduct = await productRepo.save(newProduct);
+
+  return productRepo.findOneBy({ id: savedProduct.id });
 };
 
 export async function readAllProducts() {
   return productRepo.find();
 };
 
-export async function updateProduct(id, { name, price }) {
-  const product = await productRepo.findOneBy({ id });
+export async function updateProduct(productId, { name, price }) {
+  const product = await productRepo.findOneBy({ id: productId });
 
   if (!product) {
     return null;
@@ -29,6 +31,6 @@ export async function updateProduct(id, { name, price }) {
   return productRepo.save(product);
 };
 
-export async function deleteProduct(id) {
-  return productRepo.delete(id);
+export async function deleteProduct(productId) {
+  return productRepo.delete({ id: productId });
 };
