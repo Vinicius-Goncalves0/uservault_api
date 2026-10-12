@@ -1,2 +1,0 @@
-DATABASE_URL=postgresql://postgres.kmusprzmnbigqjvtrvnt:kervu6-cenfut-kYxtog@aws-0-us-west-2.pooler.supabase.com:6543/postgres
-JWT_SECRET=123abbb33ead24da71e3662bd6360ffb20222f5eb0db83db5dce314fd62b587d5691959e3124b4e04080de3f7a824ac2a74f6ca8fbe4768afed14ca14b95f031
