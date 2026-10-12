@@ -2,6 +2,7 @@ import { DataSource } from 'typeorm';
 import 'dotenv/config';
 
 import { userEntity } from '../model/userEntity.js';
+import { messageEntity } from '../model/messageEntity.js';
 import { productEntity } from '../model/productEntity.js';
 
 const AppDataSource = new DataSource({
@@ -12,7 +13,7 @@ const AppDataSource = new DataSource({
   },
   synchronize: false,
   logging: true,
-  entities: [userEntity, productEntity],
+  entities: [userEntity, productEntity, messageEntity],
 });
 
 export { AppDataSource };
