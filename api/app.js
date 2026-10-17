@@ -16,7 +16,7 @@ const PORT = process.env.PORT || 3000;
 
 AppDataSource.initialize()
   .then(() => {
-    console.log("Connected on PostgreSQL Supabase successfully!");
+    console.log("Connected to PostgreSQL successfully!");
 
     app.listen(PORT, () => {
       console.log(`Server is running on port ${PORT}`);
