@@ -60,7 +60,9 @@ porta `3000`: ela só pode ser acessada pelo Nginx na rede interna do Docker.
    ```env
    JWT_SECRET=um-segredo-longo-e-aleatorio
    DATABASE_URL=postgresql://postgres.PROJECT_REF:SUA_SENHA@POOLER_HOST:5432/postgres
-   DB_POOL_MAX=5
+   LIMITE_CONEXOES_BANCO=5
+   ORIGENS_PERMITIDAS_CORS=http://localhost:5173,http://localhost:8080
+   URL_REDIS=redis://redis:6379
    ```
 
    `DATABASE_URL` é uma credencial privada. Não use uma chave de API do
@@ -94,6 +96,21 @@ Invoke-WebRequest http://localhost:8080/
 
 A resposta esperada é `Welcome to the API!` com status `200`.
 
+Para visualizar o diagnóstico completo da infraestrutura no navegador, abra
+<http://localhost:8080/health>. A rota só retorna `200` quando a API, o
+Supabase e o Redis estiverem acessíveis:
+
+```json
+{
+  "status": "operacional",
+  "servicos": {
+    "api": "online",
+    "banco": "conectado",
+    "redis": "conectado"
+  }
+}
+```
+
 Para parar os containers:
 
 ```powershell
@@ -122,6 +139,31 @@ Rotas protegidas exigem o JWT no cabeçalho:
 Authorization: Bearer SEU_TOKEN
 ```
 
+## CORS
+
+CORS define quais origens de navegador podem chamar esta API. As origens são
+configuradas na variável `ORIGENS_PERMITIDAS_CORS`, separadas por vírgula. O padrão local
+autoriza um frontend Vite em `http://localhost:5173` e o próprio Nginx em
+`http://localhost:8080`.
+
+Em produção, substitua esses valores pelo domínio real do frontend. Não use
+`*` em uma API que envia credenciais ou tokens de autenticação.
+
+## Redis e invalidação de tokens
+
+O Redis é um armazenamento em memória compartilhado entre as réplicas da API.
+Em cada login, a API incrementa a versão de token do usuário no Redis e inclui
+essa versão no novo JWT. Nas rotas protegidas, a versão do JWT precisa ser a
+mesma versão salva no Redis.
+
+Consequentemente, quando o usuário faz login novamente, o token anterior é
+invalidado imediatamente. O Redis não expõe portas para a máquina local: só a
+API pode acessá-lo pela rede interna do Docker, no endereço `redis:6379`.
+
+Os dados do Redis desta configuração são temporários. Se o container Redis for
+reiniciado, os tokens ativos deixam de ser válidos e os usuários precisarão
+autenticar novamente.
+
 ## Nginx
 
 O arquivo [`nginx/default.conf`](nginx/default.conf) encaminha requisições para
@@ -135,7 +177,7 @@ escalar a API sem alterar a URL pública:
 docker compose up --scale api=3 -d
 ```
 
-Cada réplica possui seu próprio pool de conexões. Com `DB_POOL_MAX=5` e três
+Cada réplica possui seu próprio pool de conexões. Com `LIMITE_CONEXOES_BANCO=5` e três
 réplicas, a aplicação pode abrir até 15 conexões com o Supabase. Ajuste esse
 limite conforme o plano e o limite de conexões do seu projeto Supabase.
 

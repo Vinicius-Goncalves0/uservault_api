@@ -11,7 +11,7 @@ const AppDataSource = new DataSource({
     ? false
     : { rejectUnauthorized: false },
   extra: {
-    max: Number(process.env.DB_POOL_MAX || 5),
+    max: Number(process.env.LIMITE_CONEXOES_BANCO || 5),
   },
   synchronize: false,
   logging: true,
