@@ -14,7 +14,6 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
       LIMITE_CONEXOES_BANCO: ${LIMITE_CONEXOES_BANCO:-5}
-      ORIGENS_PERMITIDAS_CORS: ${ORIGENS_PERMITIDAS_CORS:-http://localhost:5173,http://localhost:8080}
       URL_REDIS: ${URL_REDIS:-redis://redis:6379}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       PORT: 3000

@@ -61,7 +61,6 @@ porta `3000`: ela só pode ser acessada pelo Nginx na rede interna do Docker.
    JWT_SECRET=um-segredo-longo-e-aleatorio
    DATABASE_URL=postgresql://postgres.PROJECT_REF:SUA_SENHA@POOLER_HOST:5432/postgres
    LIMITE_CONEXOES_BANCO=5
-   ORIGENS_PERMITIDAS_CORS=http://localhost:5173,http://localhost:8080
    URL_REDIS=redis://redis:6379
    ```
 
@@ -138,16 +137,6 @@ Rotas protegidas exigem o JWT no cabeçalho:
 ```http
 Authorization: Bearer SEU_TOKEN
 ```
-
-## CORS
-
-CORS define quais origens de navegador podem chamar esta API. As origens são
-configuradas na variável `ORIGENS_PERMITIDAS_CORS`, separadas por vírgula. O padrão local
-autoriza um frontend Vite em `http://localhost:5173` e o próprio Nginx em
-`http://localhost:8080`.
-
-Em produção, substitua esses valores pelo domínio real do frontend. Não use
-`*` em uma API que envia credenciais ou tokens de autenticação.
 
 ## Redis e invalidação de tokens
 

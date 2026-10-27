@@ -1,5 +1,4 @@
 import express, { json } from 'express';
-import cors from 'cors';
 import 'dotenv/config';
 
 import { AppDataSource } from './config/data-source.js';
@@ -14,30 +13,12 @@ import { rotaIntegridade } from './router/healthRouter.js';
 
 const app = express();
 
-const origensPermitidas = new Set(
-  (process.env.ORIGENS_PERMITIDAS_CORS || 'http://localhost:5173,http://localhost:8080')
-    .split(',')
-    .map((origem) => origem.trim())
-    .filter(Boolean),
-);
-
-app.use(cors({
-  origin(origem, retorno) {
-    // Health checks e requisições entre servidores não enviam o cabeçalho Origin.
-    if (!origem || origensPermitidas.has(origem)) {
-      return retorno(null, true);
-    }
-
-    const erro = new Error('Origem não permitida pelo CORS');
-    erro.code = 'ORIGEM_NAO_PERMITIDA_PELO_CORS';
-    return retorno(erro);
-  },
-  methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-  maxAge: 86400,
-}));
-
 app.use(json());
+
+app.use((req, res, next) => {
+  res.setHeader('X-Instance-ID', process.env.HOSTNAME || 'local');
+  next();
+});
 
 const PORT = process.env.PORT || 3000;
 
@@ -49,10 +30,6 @@ app.use('/products', productRouter);
 app.use('/products', stockRouter);
 
 app.use((err, req, res, next) => {
-  if (err?.code === 'ORIGEM_NAO_PERMITIDA_PELO_CORS') {
-    return res.status(403).json({ error: 'Origem não permitida pelo CORS' });
-  }
-
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
     return res.status(400).json({ error: 'Invalid JSON body' });
   }
