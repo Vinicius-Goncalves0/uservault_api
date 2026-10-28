@@ -3,7 +3,6 @@
 -- orders -> order_products -> messages.
 -- Idempotente: rodar duas vezes não falha. Não há DROP nem seed.
 
--- 1. orders
 create table if not exists orders (
   id          serial primary key,
   order_price numeric(10,2),
@@ -13,7 +12,6 @@ create table if not exists orders (
   paid_at     timestamptz null
 );
 
--- Aplica as colunas/constraint em bancos onde a tabela já existia.
 alter table orders add column if not exists order_price numeric(10,2);
 alter table orders add column if not exists paid_at timestamptz null;
 
@@ -42,7 +40,6 @@ $$;
 
 create index if not exists idx_orders_user_id on orders (user_id);
 
--- 2. order_products (depende de orders e products)
 create table if not exists order_products (
   id          serial primary key,
   order_id    int references orders(id),
@@ -53,7 +50,6 @@ create table if not exists order_products (
 
 create index if not exists idx_order_products_order_id on order_products (order_id);
 
--- 3. messages (depende de orders)
 create table if not exists messages (
   id                 serial primary key,
   "order"            int references orders(id),

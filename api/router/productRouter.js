@@ -8,7 +8,6 @@ import * as productService from "../service/productService.js";
 
 const productRouter = Router();
 
-//create new product
 productRouter.post('/', validateAuth, validateBody(createProductSchema), async (req, res) => {
   const { name, price } = req.body;
 
@@ -34,7 +33,6 @@ productRouter.post('/', validateAuth, validateBody(createProductSchema), async (
   }
 });
 
-//read product
 productRouter.get('/', async (req, res) => {
   try {
     const products = await productService.readAllProducts();
@@ -52,7 +50,6 @@ productRouter.get('/', async (req, res) => {
   }
 });
 
-//update product
 productRouter.patch('/:productId', validateAuth, validateBody(updateProductSchema), async (req, res) => {
   const { name, price } = req.body;
   const productId = Number(req.params.productId);
@@ -87,7 +84,6 @@ productRouter.patch('/:productId', validateAuth, validateBody(updateProductSchem
   }
 });
 
-//delete product
 productRouter.delete('/:productId', validateAuth, async (req, res) => {
   const productId = Number(req.params.productId);
 

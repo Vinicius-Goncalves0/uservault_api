@@ -12,7 +12,6 @@ function toMessageResponse({ id, order, status, update_status_date }) {
   return { id, order, status, update_status_date };
 }
 
-//read all messages
 messageRouter.get('/', validateAuth, validateQuery(messageQuerySchema), async (req, res) => {
   if (!accessValidator(req.loggedUser)) {
     return res.status(403).json({ error: 'Access denied!' });
@@ -34,7 +33,6 @@ messageRouter.get('/', validateAuth, validateQuery(messageQuerySchema), async (r
   }
 });
 
-//read message by id
 messageRouter.get('/:messageId', validateAuth, async (req, res) => {
   if (!accessValidator(req.loggedUser)) {
     return res.status(403).json({ error: 'Access denied!' });
