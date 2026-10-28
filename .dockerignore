@@ -1,6 +1,8 @@
+# Padrões gerais e IDEs (vindos da branch mens)
 **/.classpath
 **/.dockerignore
 **/.env
+**/.env.*
 **/.git
 **/.gitignore
 **/.project
@@ -11,14 +13,22 @@
 **/*.*proj.user
 **/*.dbmdl
 **/*.jfm
+
+# Docker, Kubernetes e dependências
 **/charts
 **/docker-compose*
 **/compose*
 **/Dockerfile*
 **/node_modules
-**/npm-debug.log
+**/npm-debug.log*
 **/obj
+.devcontainer
+
+# Configurações de ambiente e testes
 **/secrets.dev.yaml
 **/values.dev.yaml
+coverage
+
+# Documentação
 LICENSE
 README.md

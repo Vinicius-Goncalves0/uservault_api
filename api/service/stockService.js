@@ -3,27 +3,28 @@ import { AppDataSource } from "../config/data-source.js";
 const productRepo = AppDataSource.getRepository('Products');
 
 export async function stockMovements(productId, { type, quantity }) {
-  const item = await productRepo.findOneBy({ id: productId });
+  const adjustment = type === 'in' ? quantity : -quantity;
+  const [updatedItem] = await AppDataSource.query(
+    `UPDATE products
+     SET quantity = quantity + $1
+     WHERE id = $2 AND quantity + $1 >= 0
+     RETURNING id, name, price, quantity`,
+    [adjustment, productId],
+  );
 
+  if (updatedItem) {
+    return updatedItem;
+  }
+
+  const item = await productRepo.findOneBy({ id: productId });
   if (!item) {
     return null;
   }
 
-  const newQuantity = type === 'in'
-    ? item.quantity + quantity
-    : item.quantity - quantity;
-
-  if (newQuantity < 0) {
+  if (type === 'out') {
     return {
       insufficientStock: true,
       available: item.quantity,
     };
   }
-
-  await productRepo.update(
-    { id: productId },
-    { quantity: newQuantity }
-  );
-
-  return productRepo.findOneBy({ id: productId });
 }

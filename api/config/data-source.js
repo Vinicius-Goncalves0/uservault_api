@@ -10,8 +10,11 @@ import { orderProductEntity } from '../model/orderProductEntity.js';
 const AppDataSource = new DataSource({
   type: "postgres",
   url: process.env.DATABASE_URL,
-  ssl: {
-    rejectUnauthorized: false
+  ssl: process.env.DB_SSL === 'false'
+    ? false
+    : { rejectUnauthorized: false },
+  extra: {
+    max: Number(process.env.LIMITE_CONEXOES_BANCO || 5),
   },
   synchronize: false,
   logging: true,
