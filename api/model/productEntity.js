@@ -1,4 +1,4 @@
-import { EntitySchema } from "typeorm";
+import { EntitySchema, JoinColumn } from "typeorm";
 
 export const productEntity = new EntitySchema({
   name: "Products",
@@ -23,6 +23,6 @@ export const productEntity = new EntitySchema({
     created_at: {
       type: "timestamptz",
       default: () => "CURRENT_TIMESTAMP",
-    }
-  }
-})
+    },
+  },
+});

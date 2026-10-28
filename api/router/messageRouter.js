@@ -1,63 +1,62 @@
-import { Router } from "express";
+import { Router } from 'express';
+
+import { messageQuerySchema } from '../validator/schema/messageSchema.js';
+import { accessValidator, isValidId, validateQuery } from '../validator/validator.js';
 import { validateAuth } from '../middleware/authMiddleware.js';
-import * as messageService from "../service/messageService.js";
+
+import * as messageService from '../service/messageService.js';
 
 const messageRouter = Router();
 
-messageRouter.post('/', validateAuth, async (req, res) => {
-  const { order } = req.body;
+function toMessageResponse({ id, order, status, update_status_date }) {
+  return { id, order, status, update_status_date };
+}
 
-  if (!order) {
-    return res.status(400).json({ error: 'Order is required' });
+//read all messages
+messageRouter.get('/', validateAuth, validateQuery(messageQuerySchema), async (req, res) => {
+  if (!accessValidator(req.loggedUser)) {
+    return res.status(403).json({ error: 'Access denied!' });
   }
 
-  try {
-    const message = await messageService.createMessage({ order });
-    return res.status(201).json(message);
-  } catch (error) {
-    console.error('Error creating message/order:', error);
-    return res.status(500).json({ error: 'Failed to create message' });
-  }
-});
+  const { order_id: orderId, status } = req.validatedQuery;
 
-messageRouter.get('/', validateAuth, async (req, res) => {
   try {
-    const messages = await messageService.readAllMessages();
+    const messages = await messageService.readAllMessages({ orderId, status });
 
     if (messages.length === 0) {
       return res.status(404).json({ error: 'No messages found.' });
     }
 
-    return res.status(200).json(messages);
+    return res.status(200).json(messages.map(toMessageResponse));
   } catch (error) {
     console.error('Error fetching messages:', error);
     return res.status(500).json({ error: 'Failed to fetch messages' });
   }
 });
 
-messageRouter.patch('/:id', validateAuth, async (req, res) => {
-  const id = Number(req.params.id);
-  const { status } = req.body;
+//read message by id
+messageRouter.get('/:messageId', validateAuth, async (req, res) => {
+  if (!accessValidator(req.loggedUser)) {
+    return res.status(403).json({ error: 'Access denied!' });
+  }
 
-  if (isNaN(id) || id <= 0) {
+  const messageId = Number(req.params.messageId);
+
+  if (!isValidId(messageId)) {
     return res.status(400).json({ error: 'Invalid message id' });
   }
 
-  if (!status) {
-    return res.status(400).json({ error: 'Status is required' });
-  }
-
   try {
-    const updatedMessage = await messageService.updateMessageStatus(id, { status });
+    const message = await messageService.readMessageById(messageId);
 
-    if (!updatedMessage) {
+    if (!message) {
       return res.status(404).json({ error: 'Message not found' });
     }
 
-    return res.status(200).json(updatedMessage);
+    return res.status(200).json(toMessageResponse(message));
   } catch (error) {
-    console.error('Error updating message status:', error);
-    return res.status(500).json({ error: 'Failed to update message status' });
+    console.error('Error fetching message:', error);
+    return res.status(500).json({ error: 'Failed to fetch message' });
   }
 });
 

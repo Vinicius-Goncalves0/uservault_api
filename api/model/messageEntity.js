@@ -1,24 +1,34 @@
-import { EntitySchema } from 'typeorm';
+import { EntitySchema } from "typeorm";
 
 export const messageEntity = new EntitySchema({
-    name: "Messages",
-    tableName: "messages",
-    columns: {
-        id: {
-            type: "int",
-            primary: true,
-            generated: true,
-        },
-        order: {
-            type: "int",
-        },
-        status: {
-            type: "varchar",
-            default:() => "'Processando pedido'",
-        },
-        update_status_date: {
-            type: "timestamptz",
-            default:() => "CURRENT_TIMESTAMP",
-        }
-    }
-})
+  name: "Messages",
+  tableName: "messages",
+  columns: {
+    id: {
+      type: "int",
+      primary: true,
+      generated: true,
+    },
+    order: {
+      type: "int",
+      nullable: true,
+    },
+    status: {
+      type: "varchar",
+      length: 30,
+      nullable: true,
+    },
+    update_status_date: {
+      type: "timestamptz",
+      nullable: true,
+      default: () => "CURRENT_TIMESTAMP",
+    },
+  },
+  foreignKeys: [
+    {
+      target: "Orders",
+      columnNames: ["order"],
+      referencedColumnNames: ["id"],
+    },
+  ],
+});

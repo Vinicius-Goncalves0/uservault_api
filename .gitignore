@@ -146,3 +146,10 @@ dist
 
 # Project-specific instructions
 instructions.md
+
+# Operating System files
+.DS_Store
+.DS_Store?
+ehthumbs.db
+Icon?
+Thumbs.db
