@@ -17,11 +17,8 @@ export const ORDER_STATUS = {
 
 export const ORDER_STATUS_VALUES = Object.values(ORDER_STATUS);
 
-// Statuses that still accept a checkout attempt.
 export const AWAITING_PAYMENT_STATUSES = [ORDER_STATUS.PROCESSING, ORDER_STATUS.CREATED];
 
-// Fulfilment transitions allowed through PATCH /orders/:id/status.
-// Payment transitions are owned by the checkout flow.
 const FULFILMENT_TRANSITIONS = {
   [ORDER_STATUS.APPROVED]: [ORDER_STATUS.PACKING],
   [ORDER_STATUS.PACKING]: [ORDER_STATUS.SHIPPED],
