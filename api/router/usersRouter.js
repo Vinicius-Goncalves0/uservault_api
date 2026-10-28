@@ -8,7 +8,6 @@ import * as usersService from '../service/usersService.js';
 
 const usersRouter = Router();
 
-//create new user
 usersRouter.post('/', validateBody(createUserSchema), async (req, res) => {
   const { name, password } = req.body;
 
@@ -25,7 +24,6 @@ usersRouter.post('/', validateBody(createUserSchema), async (req, res) => {
   }
 });
 
-//get all users
 usersRouter.get('/all', validateAuth, async (req, res) => {
   try {
     const users = await usersService.readAllUsers();
@@ -43,7 +41,6 @@ usersRouter.get('/all', validateAuth, async (req, res) => {
   }
 });
 
-//update user
 usersRouter.patch('/:userId', validateAuth, validateBody(updateUserSchema),async (req, res) => {
   const { name, password } = req.body;
   const userId = Number(req.params.userId);
@@ -74,7 +71,6 @@ usersRouter.patch('/:userId', validateAuth, validateBody(updateUserSchema),async
 
 });
 
-//delete user
 usersRouter.delete('/:userId', validateAuth, async (req, res) => {
   const userId = Number(req.params.userId);
 
