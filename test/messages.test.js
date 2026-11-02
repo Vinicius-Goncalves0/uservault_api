@@ -35,7 +35,7 @@ beforeEach(() => {
 async function createOrder(productId, quantity = 1) {
   const response = await server.request('/orders', {
     method: 'POST',
-    token: userToken,
+    token: adminToken,
     body: { items: [{ product_id: productId, quantity }] },
   });
 
@@ -51,7 +51,7 @@ async function seedOrderFlow() {
 
   const checkout = await server.request(`/orders/${firstOrder.id}/checkout`, {
     method: 'POST',
-    token: userToken,
+    token: adminToken,
     body: { payment: { method: 'pix' } },
   });
 

@@ -36,10 +36,7 @@ stockRouter.patch('/:productId/stock-movements', validateAuth, validateBody(stoc
     res.status(200).json({
       id: product.id,
       name: product.name,
-      price: new Intl.NumberFormat('pt-BR', {
-        style: 'currency',
-        currency: 'BRL',
-      }).format(product.price),
+      price: product.price,
       quantity: product.quantity,
     });
   } catch (error) {

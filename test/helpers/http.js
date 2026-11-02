@@ -57,7 +57,7 @@ export async function startServer(createApp) {
 }
 
 export function signToken({ id, name = `user-${id}`, role = 'user' }, options = {}) {
-  return jwt.sign({ id, name, role }, process.env.JWT_SECRET, {
+  return jwt.sign({ id, name, role, tokenVersion: 1 }, process.env.JWT_SECRET, {
     expiresIn: '1h',
     ...options,
   });

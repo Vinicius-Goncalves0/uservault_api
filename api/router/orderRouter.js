@@ -24,6 +24,14 @@ function validateOrderId(req, res, next) {
   next();
 }
 
+function requireAdmin(req, res, next) {
+  if (!accessValidator(req.loggedUser)) {
+    return res.status(403).json({ error: 'Access denied!' });
+  }
+
+  next();
+}
+
 function sendOrderError(res, error, fallbackMessage) {
   if (error instanceof OrderError) {
     return res.status(error.status).json(error.body);
@@ -33,7 +41,7 @@ function sendOrderError(res, error, fallbackMessage) {
   return res.status(500).json({ error: 'Internal server error' });
 }
 
-orderRouter.post('/', validateAuth, validateBody(createOrderSchema), async (req, res) => {
+orderRouter.post('/', validateAuth, requireAdmin, validateBody(createOrderSchema), async (req, res) => {
   try {
     const order = await orderService.createOrder(req.loggedUser.id, { items: req.body.items });
 
@@ -82,11 +90,7 @@ orderRouter.get('/:orderId', validateAuth, validateOrderId, async (req, res) => 
   }
 });
 
-orderRouter.patch('/:orderId/status', validateAuth, validateOrderId, validateBody(updateOrderStatusSchema), async (req, res) => {
-  if (!accessValidator(req.loggedUser)) {
-    return res.status(403).json({ error: 'Access denied!' });
-  }
-
+orderRouter.patch('/:orderId/status', validateAuth, validateOrderId, validateBody(updateOrderStatusSchema), requireAdmin, async (req, res) => {
   try {
     const order = await orderService.updateOrderStatus(req.orderId, req.body.status);
 
@@ -96,7 +100,7 @@ orderRouter.patch('/:orderId/status', validateAuth, validateOrderId, validateBod
   }
 });
 
-orderRouter.post('/:orderId/checkout', validateAuth, validateOrderId, validateBody(checkoutSchema), async (req, res) => {
+orderRouter.post('/:orderId/checkout', validateAuth, requireAdmin, validateOrderId, validateBody(checkoutSchema), async (req, res) => {
   const { method, card_number: cardNumber, holder_name: holderName } = req.body.payment;
 
   try {

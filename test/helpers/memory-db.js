@@ -501,12 +501,14 @@ function resolveEntityName(entity) {
 
 export async function installMemoryDataSource(database) {
   const { AppDataSource } = await import('../../api/config/data-source.js');
+  const { obterClienteRedis } = await import('../../api/config/redis.js');
 
   AppDataSource.getRepository = (entity) => database.repository(resolveEntityName(entity));
   AppDataSource.transaction = (callback) => database.transaction(callback);
   AppDataSource.initialize = async () => {
     throw new Error('Database access is disabled in the test suite.');
   };
+  obterClienteRedis().get = async () => '1';
 
   return AppDataSource;
 }

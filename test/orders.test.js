@@ -14,6 +14,7 @@ setupTestEnv();
 const database = createMemoryDatabase();
 await installMemoryDataSource(database);
 const { createApp } = await import('../api/app.js');
+const { createOrder: createOrderForUser } = await import('../api/service/orderService.js');
 
 const userToken = signToken({ id: 1, name: 'Alice', role: 'user' });
 const otherUserToken = signToken({ id: 2, name: 'Bob', role: 'user' });
@@ -45,7 +46,7 @@ async function createOrder(token, items, extra = {}) {
   return response.body;
 }
 
-function checkout(orderId, payment, token = userToken) {
+function checkout(orderId, payment, token = adminToken) {
   return server.request(`/orders/${orderId}/checkout`, {
     method: 'POST',
     token,
@@ -63,10 +64,10 @@ function messagesWithStatus(status) {
 
 test('POST /orders creates a pending order with server-side totals and a message', async () => {
   const product = seedProduct(database, { price: '19.90', quantity: 10 });
-  const order = await createOrder(userToken, [{ product_id: product.id, quantity: 3 }]);
+  const order = await createOrder(adminToken, [{ product_id: product.id, quantity: 3 }]);
 
   assert.equal(order.status, 'Processing pedido');
-  assert.equal(order.user_id, 1);
+  assert.equal(order.user_id, 99);
   assert.equal(order.order_price, 59.7);
   assert.match(order.order_price_formatted, /R\$/);
   assert.equal(order.items.length, 1);
@@ -85,7 +86,7 @@ test('POST /orders creates a pending order with server-side totals and a message
 test('POST /orders sums duplicated product ids and ignores user_id from the body', async () => {
   const product = seedProduct(database, { price: '10.00' });
   const order = await createOrder(
-    userToken,
+    adminToken,
     [
       { product_id: product.id, quantity: 1 },
       { product_id: product.id, quantity: 2 },
@@ -93,7 +94,7 @@ test('POST /orders sums duplicated product ids and ignores user_id from the body
     { user_id: 999 },
   );
 
-  assert.equal(order.user_id, 1);
+  assert.equal(order.user_id, 99);
   assert.equal(order.items.length, 1);
   assert.equal(order.items[0].quantity, 3);
   assert.equal(order.order_price, 30);
@@ -106,17 +107,17 @@ test('POST /orders validates token, body and product existence', async () => {
   });
   const emptyItems = await server.request('/orders', {
     method: 'POST',
-    token: userToken,
+    token: adminToken,
     body: { items: [] },
   });
   const invalidQuantity = await server.request('/orders', {
     method: 'POST',
-    token: userToken,
+    token: adminToken,
     body: { items: [{ product_id: 1, quantity: 0 }] },
   });
   const missingProduct = await server.request('/orders', {
     method: 'POST',
-    token: userToken,
+    token: adminToken,
     body: { items: [{ product_id: 12345, quantity: 1 }] },
   });
 
@@ -129,10 +130,28 @@ test('POST /orders validates token, body and product existence', async () => {
   assert.equal(database.tables.Orders.length, 0);
 });
 
+test('only admins can create orders or check out an individual order', async () => {
+  const product = seedProduct(database);
+  const order = await createOrder(adminToken, [{ product_id: product.id, quantity: 1 }]);
+
+  const createAsUser = await server.request('/orders', {
+    method: 'POST',
+    token: userToken,
+    body: { items: [{ product_id: product.id, quantity: 1 }] },
+  });
+  const checkoutAsUser = await checkout(order.id, { method: 'pix' }, userToken);
+
+  assert.equal(createAsUser.status, 403);
+  assert.equal(checkoutAsUser.status, 403);
+  assert.equal(database.tables.Orders.length, 1);
+  assert.equal(database.tables.Orders[0].status, 'Processing pedido');
+  assert.equal(stockOf(product.id), 10);
+});
+
 test('GET /orders scopes regular users and shows everything to admins', async () => {
   const product = seedProduct(database);
-  const aliceOrder = await createOrder(userToken, [{ product_id: product.id, quantity: 1 }]);
-  const bobOrder = await createOrder(otherUserToken, [{ product_id: product.id, quantity: 1 }]);
+  const aliceOrder = await createOrderForUser(1, { items: [{ product_id: product.id, quantity: 1 }] });
+  const bobOrder = await createOrderForUser(2, { items: [{ product_id: product.id, quantity: 1 }] });
 
   const alice = await server.request('/orders', { token: userToken });
   const bob = await server.request('/orders', { token: otherUserToken });
@@ -146,7 +165,7 @@ test('GET /orders scopes regular users and shows everything to admins', async ()
 
 test('GET /orders/:id returns 403 for a third party and 404/400 correctly', async () => {
   const product = seedProduct(database);
-  const order = await createOrder(userToken, [{ product_id: product.id, quantity: 1 }]);
+  const order = await createOrderForUser(1, { items: [{ product_id: product.id, quantity: 1 }] });
 
   const forbidden = await server.request(`/orders/${order.id}`, { token: otherUserToken });
   const missing = await server.request('/orders/9999', { token: userToken });
@@ -162,7 +181,7 @@ test('GET /orders/:id returns 403 for a third party and 404/400 correctly', asyn
 
 test('pix checkout approves, decrements stock and records the new status', async () => {
   const product = seedProduct(database, { price: '19.90', quantity: 10 });
-  const order = await createOrder(userToken, [{ product_id: product.id, quantity: 3 }]);
+  const order = await createOrder(adminToken, [{ product_id: product.id, quantity: 3 }]);
 
   const response = await checkout(order.id, { method: 'pix' });
 
@@ -180,7 +199,7 @@ test('pix checkout approves, decrements stock and records the new status', async
 
 test('card ending in 0000 is declined and never touches stock', async () => {
   const product = seedProduct(database, { quantity: 10 });
-  const order = await createOrder(userToken, [{ product_id: product.id, quantity: 2 }]);
+  const order = await createOrder(adminToken, [{ product_id: product.id, quantity: 2 }]);
 
   const response = await checkout(order.id, {
     method: 'card',
@@ -200,7 +219,7 @@ test('card ending in 0000 is declined and never touches stock', async () => {
 test('insufficient stock returns 409 and changes nothing', async () => {
   const enough = seedProduct(database, { quantity: 10 });
   const short = seedProduct(database, { quantity: 1 });
-  const order = await createOrder(userToken, [
+  const order = await createOrder(adminToken, [
     { product_id: enough.id, quantity: 2 },
     { product_id: short.id, quantity: 2 },
   ]);
@@ -219,7 +238,7 @@ test('insufficient stock returns 409 and changes nothing', async () => {
 
 test('a second checkout of the same order returns 409 and does not decrement again', async () => {
   const product = seedProduct(database, { quantity: 10 });
-  const order = await createOrder(userToken, [{ product_id: product.id, quantity: 3 }]);
+  const order = await createOrder(adminToken, [{ product_id: product.id, quantity: 3 }]);
 
   const first = await checkout(order.id, { method: 'pix' });
   const second = await checkout(order.id, { method: 'pix' });
@@ -234,13 +253,13 @@ test('a second checkout of the same order returns 409 and does not decrement aga
 
 test('checkout rejects a third party and validates the payment body', async () => {
   const product = seedProduct(database);
-  const order = await createOrder(userToken, [{ product_id: product.id, quantity: 1 }]);
+  const order = await createOrder(adminToken, [{ product_id: product.id, quantity: 1 }]);
 
   const forbidden = await checkout(order.id, { method: 'pix' }, otherUserToken);
-  const invalidPayment = await checkout(order.id, { method: 'card' });
+  const invalidPayment = await checkout(order.id, { method: 'card' }, adminToken);
   const invalidId = await server.request('/orders/abc/checkout', {
     method: 'POST',
-    token: userToken,
+    token: adminToken,
     body: { payment: { method: 'pix' } },
   });
   const missing = await checkout(9999, { method: 'pix' });
@@ -254,7 +273,7 @@ test('checkout rejects a third party and validates the payment body', async () =
 
 test('concurrent checkouts of the same order produce exactly one approval', { timeout: 10000 }, async () => {
   const product = seedProduct(database, { quantity: 10 });
-  const order = await createOrder(userToken, [{ product_id: product.id, quantity: 3 }]);
+  const order = await createOrder(adminToken, [{ product_id: product.id, quantity: 3 }]);
 
   const releases = [];
   let arrivals = 0;
@@ -301,7 +320,7 @@ test('a messaging failure rolls back order creation and checkout', async () => {
   const failedCreation = await withSilencedErrors(() =>
     server.request('/orders', {
       method: 'POST',
-      token: userToken,
+      token: adminToken,
       body: { items: [{ product_id: product.id, quantity: 1 }] },
     }),
   );
@@ -310,7 +329,7 @@ test('a messaging failure rolls back order creation and checkout', async () => {
   assert.equal(database.tables.Orders.length, 0);
   assert.equal(database.tables.OrderProducts.length, 0);
 
-  const order = await createOrder(userToken, [{ product_id: product.id, quantity: 3 }]);
+  const order = await createOrder(adminToken, [{ product_id: product.id, quantity: 3 }]);
 
   database.failNextSave('Messages', new Error('broker unavailable'));
 
@@ -324,7 +343,7 @@ test('a messaging failure rolls back order creation and checkout', async () => {
 
 test('PATCH /orders/:id/status is admin-only and follows the fulfilment flow', async () => {
   const product = seedProduct(database, { quantity: 10 });
-  const order = await createOrder(userToken, [{ product_id: product.id, quantity: 1 }]);
+  const order = await createOrder(adminToken, [{ product_id: product.id, quantity: 1 }]);
 
   await checkout(order.id, { method: 'pix' });
 
@@ -363,12 +382,12 @@ test('quantity above 1000 is rejected with 400', async () => {
   const product = seedProduct(database);
   const single = await server.request('/orders', {
     method: 'POST',
-    token: userToken,
+    token: adminToken,
     body: { items: [{ product_id: product.id, quantity: 1001 }] },
   });
   const summed = await server.request('/orders', {
     method: 'POST',
-    token: userToken,
+    token: adminToken,
     body: {
       items: [
         { product_id: product.id, quantity: 600 },

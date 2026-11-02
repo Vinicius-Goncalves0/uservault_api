@@ -130,15 +130,15 @@ do Supabase.
 | `GET` | `/products` | Lista produtos. |
 | `POST` | `/products` | Cria um produto (requer autenticação administrativa). |
 | `PATCH` | `/products/:productId` | Atualiza um produto (requer autenticação administrativa). |
-| `PATCH` | `/products/:productId/stock-movements` | Registra entrada ou saída de estoque. |
+| `PATCH` | `/products/:productId/stock-movements` | Registra entrada ou saída de estoque (requer autenticação administrativa; retorna o produto no mesmo formato de `GET /products`). |
 | `GET` | `/cart` | Lista os itens do carrinho autenticado. |
 | `POST` | `/cart/items` | Adiciona uma quantidade ao carrinho e reserva o estoque. |
 | `DELETE` | `/cart/items/:productId` | Remove um produto do carrinho e libera sua reserva. |
 | `POST` | `/cart/checkout` | Cria o pedido a partir do carrinho e finaliza o pagamento. |
-| `POST` | `/orders` | Cria um pedido diretamente com os itens informados. |
+| `POST` | `/orders` | Cria um pedido diretamente (requer autenticação administrativa; uso interno). |
 | `GET` | `/orders` | Lista os pedidos do usuário autenticado. |
 | `GET` | `/orders/:orderId` | Consulta um pedido. |
-| `POST` | `/orders/:orderId/checkout` | Finaliza o pagamento de um pedido existente. |
+| `POST` | `/orders/:orderId/checkout` | Finaliza o pagamento de um pedido existente (requer autenticação administrativa; uso interno). |
 | `PATCH` | `/orders/:orderId/status` | Atualiza o status do pedido (requer autenticação administrativa). |
 
 Rotas protegidas exigem o JWT no cabeçalho:
@@ -178,6 +178,9 @@ Content-Type: application/json
   }
 }
 ```
+
+No fluxo normal da aplicação, use `POST /cart/checkout`. As rotas diretas
+`POST /orders` e `POST /orders/:orderId/checkout` são restritas a administradores.
 
 O pagamento aprovado ou recusado limpa o carrinho e libera as reservas. Se o
 pagamento não puder ser processado, o carrinho permanece disponível para nova
