@@ -11,39 +11,43 @@ import { productRouter } from './router/productRouter.js';
 import { stockRouter } from './router/stockRouter.js';
 import { messageRouter } from './router/messageRouter.js';
 import { orderRouter } from './router/orderRouter.js';
+import { cartRouter } from './router/cartRouter.js';
 import { rotaIntegridade } from './router/healthRouter.js';
+import { pathToFileURL } from 'node:url';
 
-const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(json());
+function createApp() {
+  const app = express();
 
-// Middleware para injetar o ID da instância (veio da branch main)
-app.use((req, res, next) => {
-  res.setHeader('X-Instance-ID', process.env.HOSTNAME || 'local');
-  next();
-});
+  app.use(json());
 
-// Registro de todas as rotas (unidas de ambas as branches)
-app.use('/', indexRouter);
-app.use('/health', rotaIntegridade);
-app.use('/auth', authRouter);
-app.use('/users', usersRouter);
-app.use('/products', productRouter);
-app.use('/products', stockRouter);
-app.use('/messages', messageRouter);
-app.use('/orders', orderRouter);
+  app.use((req, res, next) => {
+    res.setHeader('X-Instance-ID', process.env.HOSTNAME || 'local');
+    next();
+  });
 
-// Tratamento de erros de JSON inválido
-app.use((err, req, res, next) => {
-  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
-    return res.status(400).json({ error: 'Invalid JSON body' });
-  }
+  app.use('/', indexRouter);
+  app.use('/health', rotaIntegridade);
+  app.use('/auth', authRouter);
+  app.use('/users', usersRouter);
+  app.use('/products', productRouter);
+  app.use('/products', stockRouter);
+  app.use('/messages', messageRouter);
+  app.use('/orders', orderRouter);
+  app.use('/cart', cartRouter);
 
-  next(err);
-});
+  app.use((err, req, res, next) => {
+    if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+      return res.status(400).json({ error: 'Invalid JSON body' });
+    }
 
-// Inicialização do servidor conectando ao PostgreSQL e Redis antes de escutar as portas
+    next(err);
+  });
+
+  return app;
+}
+
 async function iniciarServidor() {
   try {
     await AppDataSource.initialize();
@@ -52,7 +56,7 @@ async function iniciarServidor() {
     await conectarRedis();
     console.log('Conectado ao Redis com sucesso!');
 
-    app.listen(PORT, () => {
+    createApp().listen(PORT, () => {
       console.log(`Server is running on port ${PORT}`);
     });
   } catch (err) {
@@ -60,4 +64,8 @@ async function iniciarServidor() {
   }
 }
 
-iniciarServidor();
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  iniciarServidor();
+}
+
+export { createApp };

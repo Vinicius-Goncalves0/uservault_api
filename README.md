@@ -131,12 +131,58 @@ do Supabase.
 | `POST` | `/products` | Cria um produto (requer autenticação administrativa). |
 | `PATCH` | `/products/:productId` | Atualiza um produto (requer autenticação administrativa). |
 | `PATCH` | `/products/:productId/stock-movements` | Registra entrada ou saída de estoque. |
+| `GET` | `/cart` | Lista os itens do carrinho autenticado. |
+| `POST` | `/cart/items` | Adiciona uma quantidade ao carrinho e reserva o estoque. |
+| `DELETE` | `/cart/items/:productId` | Remove um produto do carrinho e libera sua reserva. |
+| `POST` | `/cart/checkout` | Cria o pedido a partir do carrinho e finaliza o pagamento. |
+| `POST` | `/orders` | Cria um pedido diretamente com os itens informados. |
+| `GET` | `/orders` | Lista os pedidos do usuário autenticado. |
+| `GET` | `/orders/:orderId` | Consulta um pedido. |
+| `POST` | `/orders/:orderId/checkout` | Finaliza o pagamento de um pedido existente. |
+| `PATCH` | `/orders/:orderId/status` | Atualiza o status do pedido (requer autenticação administrativa). |
 
 Rotas protegidas exigem o JWT no cabeçalho:
 
 ```http
 Authorization: Bearer SEU_TOKEN
 ```
+
+### Carrinho e checkout
+
+O carrinho pertence ao usuário autenticado. Para adicionar uma quantidade de
+um produto, envie:
+
+```http
+POST /cart/items
+Content-Type: application/json
+
+{
+  "product_id": 1,
+  "quantity": 2
+}
+```
+
+`GET /cart` lista os itens e o total. `DELETE /cart/items/1` remove o produto
+e libera sua reserva. Cada inclusão reserva o estoque no Redis atomicamente;
+se não houver quantidade disponível, a API responde `409`.
+
+Para criar o pedido a partir do carrinho e efetuar o pagamento:
+
+```http
+POST /cart/checkout
+Content-Type: application/json
+
+{
+  "payment": {
+    "method": "pix"
+  }
+}
+```
+
+O pagamento aprovado ou recusado limpa o carrinho e libera as reservas. Se o
+pagamento não puder ser processado, o carrinho permanece disponível para nova
+tentativa. O carrinho expira após 30 minutos sem alterações, liberando a
+reserva; qualquer nova alteração reinicia esse prazo.
 
 ## Redis e invalidação de tokens
 
