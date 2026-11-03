@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "start": "node --watch api/app.js",
-    "test": "node --test",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\"",
+    "test:spec": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec \"test/**/*.test.js\"",
     "postinstall": "prisma skills sync || exit 0"
   },
   "keywords": [],
