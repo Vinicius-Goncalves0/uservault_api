@@ -1,189 +1,101 @@
-# UserVault API — Nginx, Docker e Supabase
+# UserVault API
 
-API REST para gerenciamento de usuários, produtos e estoque. A aplicação usa
-Node.js, Express e TypeORM; o banco PostgreSQL é hospedado no Supabase e o
-Nginx atua como *reverse proxy* para a API.
+API REST para contas de usuário, catálogo, estoque e pedidos. Implementada em Node.js, Express, TypeORM e PostgreSQL, com Redis para invalidação de sessões. O Docker Compose executa a API, o Redis e o Nginx como proxy reverso.
 
-## Arquitetura
+## Requisitos
 
-```text
-Cliente (navegador, Postman ou frontend)
-              |
-              | HTTP: localhost:8080
-              v
-        Nginx (container, porta 80)
-              |
-              | HTTP: api:3000 — rede interna do Docker
-              v
-       API Node.js / Express (container)
-              |
-              | PostgreSQL com TLS
-              v
-       Supabase — Session Pooler
-```
-
-Somente o Nginx expõe uma porta para a máquina local. A API não publica a
-porta `3000`: ela só pode ser acessada pelo Nginx na rede interna do Docker.
-
-## Tecnologias
-
-- Node.js e Express
-- TypeORM e PostgreSQL
-- Supabase (PostgreSQL hospedado)
-- Docker e Docker Compose
-- Nginx
-- JWT, bcrypt e Zod
-
-## Pré-requisitos
-
-- Docker Desktop em execução, com Docker Compose habilitado.
-- Um projeto Supabase com acesso ao banco de dados.
+- Node.js 24 ou Docker Desktop com Docker Compose.
+- Banco PostgreSQL acessível (por exemplo, um projeto Supabase).
+- Redis: incluído no Docker Compose; necessário também ao executar localmente.
 
 ## Configuração
 
-1. Crie o arquivo de ambiente local:
+Copie o modelo de ambiente:
 
-   ```powershell
-   Copy-Item .env.example .env
-   ```
+```powershell
+Copy-Item .env.example .env
+```
 
-2. Gere um segredo para o JWT e defina-o no arquivo `.env`:
+Preencha `DATABASE_URL` com a URI de conexão PostgreSQL e defina `JWT_SECRET` como um segredo aleatório forte. `URL_REDIS` deve apontar para Redis (`redis://redis:6379` no Compose). `LIMITE_CONEXOES_BANCO` controla o máximo de conexões do pool por instância.
 
-   ```powershell
-   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-   ```
+O `.env` contém credenciais e não deve ser enviado ao Git. O TypeORM está configurado com `synchronize: false`, então aplique os scripts SQL manualmente na ordem abaixo em um banco novo:
 
-3. No Supabase, abra **Connect** e copie a URI de **Session Pooler**. Defina-a
-   como `DATABASE_URL` no `.env`. Substitua apenas `[YOUR-PASSWORD]` pela senha
-   do banco de dados.
+1. `database/init/001-schema.sql` cria `users` e `products`.
+2. `db/schema.sql` cria `orders`, `order_products` e `messages`.
 
-   ```env
-   JWT_SECRET=um-segredo-longo-e-aleatorio
-   DATABASE_URL=postgresql://postgres.PROJECT_REF:SUA_SENHA@POOLER_HOST:5432/postgres
-   LIMITE_CONEXOES_BANCO=5
-   URL_REDIS=redis://redis:6379
-   ```
-
-   `DATABASE_URL` é uma credencial privada. Não use uma chave de API do
-   Supabase e não envie esse valor ao GitHub. Se a senha possuir `@`, `#`, `:`,
-   `/`, `?`, espaço ou outro caractere reservado em uma URL, codifique-a antes
-   de colocá-la na URI.
-
-4. Em um projeto Supabase novo, abra o **SQL Editor** e execute o arquivo
-   [`database/init/001-schema.sql`](database/init/001-schema.sql). Ele cria as
-   tabelas `users` e `products` usadas pela API.
-
-## Executando
-
-Para criar as imagens e iniciar a aplicação:
+## Executar com Docker
 
 ```powershell
 docker compose up --build
 ```
 
-Para executar em segundo plano:
+A API fica acessível pelo Nginx em `http://localhost:8080`. Para parar os containers: `docker compose down`.
+
+Para desenvolvimento local, com PostgreSQL e Redis já disponíveis e variáveis configuradas:
 
 ```powershell
-docker compose up --build -d
+npm install
+npm run dev
 ```
 
-Teste a API através do Nginx:
+O servidor inicializa PostgreSQL e Redis antes de escutar na porta `PORT` (3000 por padrão). `npm start` inicia o mesmo servidor sem modo watch.
 
-```powershell
-Invoke-WebRequest http://localhost:8080/
-```
+## Autenticação e papéis
 
-A resposta esperada é `Welcome to the API!` com status `200`.
-
-Para visualizar o diagnóstico completo da infraestrutura no navegador, abra
-<http://localhost:8080/health>. A rota só retorna `200` quando a API, o
-Supabase e o Redis estiverem acessíveis:
-
-```json
-{
-  "status": "operacional",
-  "servicos": {
-    "api": "online",
-    "banco": "conectado",
-    "redis": "conectado"
-  }
-}
-```
-
-Para parar os containers:
-
-```powershell
-docker compose down
-```
-
-Esse comando remove os containers e a rede local, mas não remove nenhum dado
-do Supabase.
-
-## Rotas principais
-
-| Método | Rota | Descrição |
-| --- | --- | --- |
-| `GET` | `/` | Verifica se a API está disponível. |
-| `POST` | `/auth` | Autentica um usuário e retorna um JWT. |
-| `POST` | `/users` | Cria um usuário. |
-| `GET` | `/users/all` | Lista usuários autenticados. |
-| `GET` | `/products` | Lista produtos. |
-| `POST` | `/products` | Cria um produto (requer autenticação administrativa). |
-| `PATCH` | `/products/:productId` | Atualiza um produto (requer autenticação administrativa). |
-| `PATCH` | `/products/:productId/stock-movements` | Registra entrada ou saída de estoque. |
-
-Rotas protegidas exigem o JWT no cabeçalho:
+Crie uma conta em `POST /users` e autentique em `POST /auth`. O login retorna um JWT com validade de uma hora. Envie-o nas rotas protegidas:
 
 ```http
 Authorization: Bearer SEU_TOKEN
 ```
 
-## Redis e invalidação de tokens
+As contas novas recebem o papel `user`. Rotas administrativas exigem `role: admin` no usuário. Um novo login invalida o token anterior; alterar ou excluir a conta também invalida as sessões existentes. O Redis precisa estar disponível para validar tokens.
 
-O Redis é um armazenamento em memória compartilhado entre as réplicas da API.
-Em cada login, a API incrementa a versão de token do usuário no Redis e inclui
-essa versão no novo JWT. Nas rotas protegidas, a versão do JWT precisa ser a
-mesma versão salva no Redis.
+## Rotas
 
-Consequentemente, quando o usuário faz login novamente, o token anterior é
-invalidado imediatamente. O Redis não expõe portas para a máquina local: só a
-API pode acessá-lo pela rede interna do Docker, no endereço `redis:6379`.
+| Método | Caminho | Acesso | Descrição |
+| --- | --- | --- | --- |
+| `GET` | `/` | Público | Mensagem de disponibilidade da API. |
+| `GET` | `/health` | Público | Verifica API, PostgreSQL e Redis; retorna `503` se algum serviço estiver indisponível. |
+| `POST` | `/auth` | Público | Autentica com `name` e `password`; retorna JWT. |
+| `POST` | `/users` | Público | Cria usuário com senha armazenada em hash. |
+| `GET` | `/users/all` | Autenticado | Lista IDs e nomes de usuários. |
+| `PATCH` | `/users/:userId` | Próprio usuário ou admin | Atualiza nome e/ou senha; invalida sessões existentes. |
+| `DELETE` | `/users/:userId` | Próprio usuário ou admin | Exclui conta e invalida sessões existentes. |
+| `GET` | `/products` | Público | Lista produtos e estoque. |
+| `POST` | `/products` | Admin | Cria produto. |
+| `PATCH` | `/products/:productId` | Admin | Atualiza nome e/ou preço. |
+| `DELETE` | `/products/:productId` | Admin | Exclui produto. |
+| `PATCH` | `/products/:productId/stock-movements` | Admin | Registra entrada ou saída de estoque. |
+| `POST` | `/orders` | Autenticado | Cria pedido com itens e preços atuais dos produtos. |
+| `GET` | `/orders` | Autenticado | Lista pedidos próprios; admin lista todos. |
+| `GET` | `/orders/:orderId` | Dono ou admin | Consulta pedido e itens. |
+| `POST` | `/orders/:orderId/checkout` | Dono ou admin | Simula pagamento e, se aprovado, baixa estoque. |
+| `PATCH` | `/orders/:orderId/status` | Admin | Avança o status de processamento/entrega. |
+| `GET` | `/messages` | Admin | Lista eventos de status; aceita `order_id` e `status` como filtros. |
+| `GET` | `/messages/:messageId` | Admin | Consulta evento de status. |
 
-Os dados do Redis desta configuração são temporários. Se o container Redis for
-reiniciado, os tokens ativos deixam de ser válidos e os usuários precisarão
-autenticar novamente.
+Os corpos de requisição são validados com Zod. IDs inválidos retornam `400`; falta de autenticação retorna `401`; token inválido ou expirado retorna `403`; acesso negado retorna `403`.
 
-## Nginx
+### Pedido e pagamento
 
-O arquivo [`nginx/default.conf`](nginx/default.conf) encaminha requisições para
-o serviço `api` na porta `3000` e preserva informações úteis da requisição nos
-cabeçalhos `Host`, `X-Real-IP`, `X-Forwarded-For` e `X-Forwarded-Proto`.
+Ao criar um pedido, a API verifica os produtos, calcula o preço e registra o status inicial `Processing pedido`. O checkout aceita `pix`, `boleto` ou `card`. A integração em `api/integration/paymentGateway.js` é simulada: cartões terminados em `0000` são recusados e compras no cartão acima de R$ 10.000 são recusadas. Não é um processador de pagamentos real.
 
-O nome `api` funciona como DNS interno do Docker. O bloco `upstream` permite
-escalar a API sem alterar a URL pública:
+Após aprovação, a API marca o pedido como `Aprovado`, registra `paid_at`, baixa o estoque atomicamente e grava um evento. As transições administrativas seguintes são `Em separação` → `Enviado` → `Em rota de entrega` → `Entregue`. Recusas ficam no status `Pagamento recusado`. Eventos são consultados pelas rotas `/messages`.
+
+## Infraestrutura
+
+- `api/server.js` inicializa as dependências e inicia o Express criado por `api/app.js`.
+- `api/config/data-source.js` configura TypeORM/PostgreSQL e TLS.
+- `api/config/redis.js` configura a conexão Redis e a versão dos tokens.
+- `nginx/default.conf` encaminha tráfego para a API; apenas a porta `8080` do Nginx é publicada no host pelo Compose.
+- O cabeçalho `X-Instance-ID` identifica a instância da API.
+
+No Compose, o Redis não persiste dados. Se ele reiniciar, sessões existentes deixam de validar e usuários precisarão entrar novamente. Cada instância da API abre seu próprio pool de banco; ajuste `LIMITE_CONEXOES_BANCO` considerando o número de réplicas e o limite do PostgreSQL.
+
+## Testes
 
 ```powershell
-docker compose up --scale api=3 -d
+npm test
 ```
 
-Cada réplica possui seu próprio pool de conexões. Com `LIMITE_CONEXOES_BANCO=5` e três
-réplicas, a aplicação pode abrir até 15 conexões com o Supabase. Ajuste esse
-limite conforme o plano e o limite de conexões do seu projeto Supabase.
-
-## Segurança de variáveis de ambiente
-
-O arquivo `.env` já está listado no `.gitignore` e não é rastreado neste
-repositório. Antes de publicar, confira:
-
-```powershell
-git check-ignore -v .env
-git status
-```
-
-O comando `git check-ignore` deve indicar uma regra do `.gitignore`, e
-`git status` não deve mostrar `.env` entre os arquivos a enviar.
-
-O `.env.example` deve conter apenas nomes de variáveis e valores fictícios;
-ele pode ser enviado ao GitHub. Se algum segredo já tiver sido adicionado a um
-commit, removê-lo do arquivo não basta: altere a credencial imediatamente e
-remova o segredo também do histórico antes de tornar o repositório público.
+Os testes cobrem autenticação/invalidação de tokens, pedidos, mensagens e gateway de pagamento.

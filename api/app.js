@@ -1,8 +1,6 @@
 import express, { json } from 'express';
 import 'dotenv/config';
 
-import { AppDataSource } from './config/data-source.js';
-import { conectarRedis } from './config/redis.js';
 
 import { usersRouter } from './router/usersRouter.js';
 import { indexRouter } from './router/indexRouter.js';
@@ -13,8 +11,8 @@ import { messageRouter } from './router/messageRouter.js';
 import { orderRouter } from './router/orderRouter.js';
 import { rotaIntegridade } from './router/healthRouter.js';
 
+export function createApp() {
 const app = express();
-const PORT = process.env.PORT || 3000;
 
 app.use(json());
 
@@ -43,21 +41,7 @@ app.use((err, req, res, next) => {
   next(err);
 });
 
-// Inicialização do servidor conectando ao PostgreSQL e Redis antes de escutar as portas
-async function iniciarServidor() {
-  try {
-    await AppDataSource.initialize();
-    console.log('Connected to PostgreSQL successfully!');
-
-    await conectarRedis();
-    console.log('Conectado ao Redis com sucesso!');
-
-    app.listen(PORT, () => {
-      console.log(`Server is running on port ${PORT}`);
-    });
-  } catch (err) {
-    console.error('Error during application initialization:', err);
-  }
+return app;
 }
 
-iniciarServidor();
+export default createApp;

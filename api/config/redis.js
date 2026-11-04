@@ -2,6 +2,10 @@ import { createClient } from 'redis';
 
 let clienteRedis;
 
+export function configurarClienteRedis(cliente) {
+  clienteRedis = cliente;
+}
+
 function obterClienteRedis() {
   if (!clienteRedis) {
     clienteRedis = createClient({ url: process.env.URL_REDIS });

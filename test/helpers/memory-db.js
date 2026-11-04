@@ -1,4 +1,21 @@
+import { configurarClienteRedis } from '../../api/config/redis.js';
+
 const TABLE_NAMES = ['Users', 'Products', 'Orders', 'OrderProducts', 'Messages'];
+
+const redisValues = new Map();
+const memoryRedis = {
+  async incr(key) {
+    const value = Number(redisValues.get(key) ?? 0) + 1;
+    redisValues.set(key, String(value));
+    return value;
+  },
+  async expire() {
+    return 1;
+  },
+  async get(key) {
+    return redisValues.get(key) ?? null;
+  },
+};
 
 const ORDER_STATUSES = [
   'Processing pedido',
@@ -21,6 +38,7 @@ const TABLE_DEFINITIONS = {
   },
   Products: {
     defaults: {
+      quantity: () => 0,
       created_at: () => new Date(),
     },
     numericColumns: ['price'],
@@ -504,6 +522,17 @@ export async function installMemoryDataSource(database) {
 
   AppDataSource.getRepository = (entity) => database.repository(resolveEntityName(entity));
   AppDataSource.transaction = (callback) => database.transaction(callback);
+  AppDataSource.query = async (sql, params = []) => {
+    if (/UPDATE\s+products/i.test(sql) && /RETURNING/i.test(sql)) {
+      const [adjustment, productId] = params.map(Number);
+      const product = database.tables.Products.find((item) => Number(item.id) === productId);
+      if (!product || Number(product.quantity) + adjustment < 0) return [];
+      product.quantity = Number(product.quantity) + adjustment;
+      return [{ id: product.id, name: product.name, price: product.price, quantity: product.quantity }];
+    }
+
+    throw new Error(`MemoryDataSource: unsupported query: ${sql}`);
+  };
   AppDataSource.initialize = async () => {
     throw new Error('Database access is disabled in the test suite.');
   };
@@ -514,6 +543,11 @@ export async function installMemoryDataSource(database) {
 export function setupTestEnv() {
   process.env.JWT_SECRET = 'test-jwt-secret';
   delete process.env.DATABASE_URL;
+  redisValues.clear();
+  for (const userId of [1, 2, 99]) {
+    redisValues.set(`auth:token-version:${userId}`, '1');
+  }
+  configurarClienteRedis(memoryRedis);
 
   if (!console.log.__testWrapped) {
     const originalLog = console.log.bind(console);
@@ -528,5 +562,12 @@ export function setupTestEnv() {
 
     wrapped.__testWrapped = true;
     console.log = wrapped;
+  }
+}
+
+export function resetTestRedis() {
+  redisValues.clear();
+  for (const userId of [1, 2, 99]) {
+    redisValues.set(`auth:token-version:${userId}`, '1');
   }
 }

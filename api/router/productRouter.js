@@ -28,7 +28,7 @@ productRouter.post('/', validateAuth, validateBody(createProductSchema), async (
       quantity: product.quantity,
     });
   } catch (error) {
-    console.error('Error creating product:', product);
+    console.error('Error creating product:', error);
     return res.status(500).json({ error: 'Failed to create product' });
   }
 });

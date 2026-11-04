@@ -144,6 +144,13 @@ test('GET /orders scopes regular users and shows everything to admins', async ()
   assert.equal(admin.body.length, 2);
 });
 
+test('GET /orders returns 404 when the authenticated user has no orders', async () => {
+  const response = await server.request('/orders', { token: userToken });
+
+  assert.equal(response.status, 404);
+  assert.deepEqual(response.body, { error: 'No orders found.' });
+});
+
 test('GET /orders/:id returns 403 for a third party and 404/400 correctly', async () => {
   const product = seedProduct(database);
   const order = await createOrder(userToken, [{ product_id: product.id, quantity: 1 }]);
@@ -343,6 +350,16 @@ test('PATCH /orders/:id/status is admin-only and follows the fulfilment flow', a
     token: adminToken,
     body: { status: 'Enviado' },
   });
+  const outForDelivery = await server.request(`/orders/${order.id}/status`, {
+    method: 'PATCH',
+    token: adminToken,
+    body: { status: 'Em rota de entrega' },
+  });
+  const delivered = await server.request(`/orders/${order.id}/status`, {
+    method: 'PATCH',
+    token: adminToken,
+    body: { status: 'Entregue' },
+  });
   const invalidJump = await server.request(`/orders/${order.id}/status`, {
     method: 'PATCH',
     token: adminToken,
@@ -353,8 +370,13 @@ test('PATCH /orders/:id/status is admin-only and follows the fulfilment flow', a
   assert.equal(packing.status, 200);
   assert.equal(packing.body.status, 'Em separação');
   assert.equal(shipped.body.status, 'Enviado');
+  assert.equal(outForDelivery.body.status, 'Em rota de entrega');
+  assert.equal(delivered.body.status, 'Entregue');
   assert.equal(invalidJump.status, 409);
   assert.equal(invalidJump.body.error, 'Invalid status transition');
+  assert.equal(messagesWithStatus('Em rota de entrega').length, 1);
+  assert.equal(messagesWithStatus('Entregue').length, 1);
+  assert.equal(database.tables.Messages.length, 6);
   assert.equal(messagesWithStatus('Em separação').length, 1);
   assert.equal(messagesWithStatus('Enviado').length, 1);
 });
@@ -380,4 +402,52 @@ test('quantity above 1000 is rejected with 400', async () => {
   assert.equal(single.status, 400);
   assert.equal(summed.status, 400);
   assert.equal(summed.body.error, 'Quantity per product must not exceed 1000');
+});
+
+test('POST /orders enforces the maximum item count before persisting anything', async () => {
+  const product = seedProduct(database);
+  const tooManyItems = Array.from({ length: 51 }, () => ({
+    product_id: product.id,
+    quantity: 1,
+  }));
+  const response = await server.request('/orders', {
+    method: 'POST', token: userToken, body: { items: tooManyItems },
+  });
+
+  assert.equal(response.status, 400);
+  assert.equal(database.tables.Orders.length, 0);
+  assert.equal(database.tables.OrderProducts.length, 0);
+  assert.equal(database.tables.Messages.length, 0);
+});
+
+test('POST /orders rejects totals beyond the supported monetary range without side effects', async () => {
+  const product = seedProduct(database, { price: '99999999.99' });
+  const response = await server.request('/orders', {
+    method: 'POST',
+    token: userToken,
+    body: { items: [{ product_id: product.id, quantity: 2 }] },
+  });
+
+  assert.equal(response.status, 400);
+  assert.deepEqual(response.body, { error: 'Order total is too high' });
+  assert.equal(database.tables.Orders.length, 0);
+  assert.equal(database.tables.OrderProducts.length, 0);
+  assert.equal(database.tables.Messages.length, 0);
+});
+
+test('checkout cannot bypass the required order status transitions', async () => {
+  const product = seedProduct(database);
+  const order = await createOrder(userToken, [{ product_id: product.id, quantity: 1 }]);
+  const prematureDelivery = await server.request(`/orders/${order.id}/status`, {
+    method: 'PATCH', token: adminToken, body: { status: 'Entregue' },
+  });
+  const invalidStatus = await server.request(`/orders/${order.id}/status`, {
+    method: 'PATCH', token: adminToken, body: { status: 'Unknown' },
+  });
+
+  assert.equal(prematureDelivery.status, 409);
+  assert.equal(prematureDelivery.body.error, 'Invalid status transition');
+  assert.equal(invalidStatus.status, 400);
+  assert.equal(database.tables.Orders[0].status, 'Processing pedido');
+  assert.equal(database.tables.Messages.length, 1);
 });
