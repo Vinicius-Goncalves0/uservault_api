@@ -1,10 +1,15 @@
-import { randomUUID } from 'node:crypto';
-
 export const PAYMENT_STATUS = {
   APPROVED: 'approved',
   DECLINED: 'declined',
   ERROR: 'error',
 };
+
+const PAYMENT_SERVICE_URL = process.env.PAYMENT_SERVICE_URL || 'http://payment-gateway:3001';
+
+// Fallback local para testes quando PAYMENT_SERVICE_URL não está configurado ou é 'local'
+const USE_LOCAL_FALLBACK = !process.env.PAYMENT_SERVICE_URL || process.env.PAYMENT_SERVICE_URL === 'local';
+
+import { randomUUID } from 'node:crypto';
 
 const TRANSACTION_PREFIXES = {
   pix: 'pix',
@@ -28,7 +33,7 @@ function declined(reason) {
   };
 }
 
-export async function authorizePayment({ amount, method, cardNumber } = {}) {
+function authorizePaymentLocal({ amount, method, cardNumber } = {}) {
   if (!Object.hasOwn(TRANSACTION_PREFIXES, method)) {
     return declined('unsupported_method');
   }
@@ -53,6 +58,43 @@ export async function authorizePayment({ amount, method, cardNumber } = {}) {
       reason: null,
     };
   } catch {
+    return {
+      approved: false,
+      transactionId: null,
+      status: PAYMENT_STATUS.ERROR,
+      reason: 'gateway_unavailable',
+    };
+  }
+}
+
+export async function authorizePayment(paymentData = {}) {
+  // Modo fallback local para testes
+  if (USE_LOCAL_FALLBACK) {
+    return authorizePaymentLocal(paymentData);
+  }
+
+  try {
+    const response = await fetch(`${PAYMENT_SERVICE_URL}/authorize`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(paymentData),
+      signal: AbortSignal.timeout(5000), // Timeout de 5s para resiliência
+    });
+
+    if (!response.ok) {
+      return {
+        approved: false,
+        transactionId: null,
+        status: PAYMENT_STATUS.ERROR,
+        reason: 'gateway_unavailable',
+      };
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error('[monolith->payment-service] Connection error:', error.message);
     return {
       approved: false,
       transactionId: null,

@@ -9,6 +9,24 @@ services:
       retries: 10
     restart: unless-stopped
 
+  payment-gateway:
+    build:
+      context: ./services/payment-service
+    ports:
+      - "3001:3001"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
   api:
     build: .
     environment:
@@ -16,9 +34,12 @@ services:
       LIMITE_CONEXOES_BANCO: ${LIMITE_CONEXOES_BANCO:-5}
       URL_REDIS: ${URL_REDIS:-redis://redis:6379}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      PAYMENT_SERVICE_URL: http://payment-gateway:3001
       PORT: 3000
     depends_on:
       redis:
+        condition: service_healthy
+      payment-gateway:
         condition: service_healthy
     healthcheck:
       test:
