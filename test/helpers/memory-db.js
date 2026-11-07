@@ -511,6 +511,45 @@ export async function installMemoryDataSource(database) {
   return AppDataSource;
 }
 
+// Mock Redis para testes
+const tokenVersions = new Map();
+
+function criarMockRedis() {
+  const store = new Map();
+
+  return {
+    isOpen: true,
+    async get(key) {
+      if (key.startsWith('auth:token-version:')) {
+        return store.get(key) ?? '1';
+      }
+      return store.get(key) ?? null;
+    },
+    async set(key, value) {
+      store.set(key, String(value));
+      return 'OK';
+    },
+    async incr(key) {
+      const value = Number(store.get(key) || 0) + 1;
+      store.set(key, String(value));
+      return value;
+    },
+    async expire() {
+      return 1;
+    },
+    async del(key) {
+      store.delete(key);
+      return 1;
+    },
+    on() {},
+  };
+}
+
+const mockRedis = criarMockRedis();
+
+// Injeta o mock no global antes de qualquer import da app
+globalThis.__MOCK_REDIS__ = mockRedis;
+
 export function setupTestEnv() {
   process.env.JWT_SECRET = 'test-jwt-secret';
   delete process.env.DATABASE_URL;
@@ -529,4 +568,14 @@ export function setupTestEnv() {
     wrapped.__testWrapped = true;
     console.log = wrapped;
   }
+}
+
+// Helper para testes de autenticação
+export function setTokenVersion(userId, version) {
+  tokenVersions.set(userId, version);
+  mockRedis.set(`auth:token-version:${userId}`, version);
+}
+
+export function getMockRedis() {
+  return mockRedis;
 }

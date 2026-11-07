@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
-import { obterClienteRedis } from '../config/redis.js';
+import { obterClienteRedisConectado } from '../config/redis.js';
 
-export function criarValidadorAuth({ obterCliente = obterClienteRedis } = {}) {
+export function criarValidadorAuth({ obterCliente = obterClienteRedisConectado } = {}) {
   return async function validateAuth(req, res, next) {
     const authHeader = req.headers['authorization'];
 
@@ -20,7 +20,7 @@ export function criarValidadorAuth({ obterCliente = obterClienteRedis } = {}) {
     }
 
     try {
-        const clienteRedis = obterCliente();
+        const clienteRedis = await obterCliente();
         const versaoTokenAtual = await clienteRedis.get(
             `auth:token-version:${tokenDecodificado.id}`,
         );

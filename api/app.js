@@ -13,39 +13,46 @@ import { messageRouter } from './router/messageRouter.js';
 import { orderRouter } from './router/orderRouter.js';
 import { rotaIntegridade } from './router/healthRouter.js';
 
-const app = express();
-const PORT = process.env.PORT || 3000;
+export function createApp() {
+  const app = express();
+  const PORT = process.env.PORT || 3000;
 
-app.use(json());
+  app.use(json());
 
-// Middleware para injetar o ID da instância (veio da branch main)
-app.use((req, res, next) => {
-  res.setHeader('X-Instance-ID', process.env.HOSTNAME || 'local');
-  next();
-});
+  // Middleware para injetar o ID da instância (veio da branch main)
+  app.use((req, res, next) => {
+    res.setHeader('X-Instance-ID', process.env.HOSTNAME || 'local');
+    next();
+  });
 
-// Registro de todas as rotas (unidas de ambas as branches)
-app.use('/', indexRouter);
-app.use('/health', rotaIntegridade);
-app.use('/auth', authRouter);
-app.use('/users', usersRouter);
-app.use('/products', productRouter);
-app.use('/products', stockRouter);
-app.use('/messages', messageRouter);
-app.use('/orders', orderRouter);
+  // Registro de todas as rotas (unidas de ambas as branches)
+  app.use('/', indexRouter);
+  app.use('/health', rotaIntegridade);
+  app.use('/auth', authRouter);
+  app.use('/users', usersRouter);
+  app.use('/products', productRouter);
+  app.use('/products', stockRouter);
+  app.use('/messages', messageRouter);
+  app.use('/orders', orderRouter);
 
-// Tratamento de erros de JSON inválido
-app.use((err, req, res, next) => {
-  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
-    return res.status(400).json({ error: 'Invalid JSON body' });
-  }
+  // Tratamento de erros de JSON inválido
+  app.use((err, req, res, next) => {
+    if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+      return res.status(400).json({ error: 'Invalid JSON body' });
+    }
 
-  next(err);
-});
+    next(err);
+  });
+
+  return app;
+}
 
 // Inicialização do servidor conectando ao PostgreSQL e Redis antes de escutar as portas
 async function iniciarServidor() {
   try {
+    const app = createApp();
+    const PORT = process.env.PORT || 3000;
+
     await AppDataSource.initialize();
     console.log('Connected to PostgreSQL successfully!');
 
@@ -60,4 +67,7 @@ async function iniciarServidor() {
   }
 }
 
-iniciarServidor();
+// Only start the server if this file is run directly (not imported as a module)
+if (import.meta.url === `file://${process.argv[1]}`) {
+  iniciarServidor();
+}
