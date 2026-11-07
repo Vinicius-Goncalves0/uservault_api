@@ -1,4 +1,4 @@
-import { In, MoreThanOrEqual } from 'typeorm';
+import { In, MoreThan, MoreThanOrEqual } from 'typeorm';
 
 import { AppDataSource } from '../config/data-source.js';
 import { authorizePayment } from '../integration/paymentGateway.js';
@@ -165,18 +165,31 @@ export async function createOrder(userId, { items }) {
   return toOrderView(saved.order, saved.items);
 }
 
-export async function readOrders(loggedUser) {
-  const where = loggedUser.role === 'admin' ? {} : { user_id: loggedUser.id };
-  const orders = await AppDataSource.getRepository('Orders').find({
+export async function readOrders(loggedUser, {
+  page = 1,
+  limit = 50,
+  includeTotal = false,
+  cursor,
+} = {}) {
+  const usesCursor = cursor !== undefined;
+  const where = {
+    ...(loggedUser.role === 'admin' ? {} : { user_id: loggedUser.id }),
+    ...(usesCursor ? { id: MoreThan(cursor) } : {}),
+  };
+  const orderRepo = AppDataSource.getRepository('Orders');
+  const results = await orderRepo.find({
     where,
-    order: {
-      created_at: 'DESC',
-      id: 'DESC',
-    },
+    order: usesCursor ? { id: 'ASC' } : { created_at: 'DESC', id: 'DESC' },
+    skip: usesCursor ? 0 : (page - 1) * limit,
+    take: usesCursor ? limit + 1 : limit,
   });
+  const totalWhere = loggedUser.role === 'admin' ? {} : { user_id: loggedUser.id };
+  const total = includeTotal ? await orderRepo.count({ where: totalWhere }) : undefined;
+  const hasNextPage = usesCursor && results.length > limit;
+  const orders = hasNextPage ? results.slice(0, limit) : results;
 
   if (orders.length === 0) {
-    return [];
+    return { orders: [], total, nextCursor: null };
   }
 
   const items = await AppDataSource.getRepository('OrderProducts').find({
@@ -184,7 +197,11 @@ export async function readOrders(loggedUser) {
   });
   const itemsByOrder = groupItemsByOrder(items);
 
-  return orders.map((order) => toOrderView(order, itemsByOrder.get(Number(order.id)) ?? []));
+  return {
+    orders: orders.map((order) => toOrderView(order, itemsByOrder.get(Number(order.id)) ?? [])),
+    total,
+    nextCursor: hasNextPage ? orders.at(-1).id : null,
+  };
 }
 
 export async function readOrderById(orderId, loggedUser) {

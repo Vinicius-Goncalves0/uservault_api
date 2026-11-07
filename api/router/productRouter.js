@@ -1,7 +1,7 @@
 import { Router } from "express";
 
-import { createProductSchema, updateProductSchema } from '../validator/schema/productSchema.js'
-import { accessValidator, isValidId, validateBody } from '../validator/validator.js'
+import { createProductSchema, productQuerySchema, updateProductSchema } from '../validator/schema/productSchema.js'
+import { accessValidator, isValidId, validateBody, validateQuery } from '../validator/validator.js'
 import { validateAuth } from '../middleware/authMiddleware.js'
 
 import * as productService from "../service/productService.js";
@@ -33,17 +33,32 @@ productRouter.post('/', validateAuth, validateBody(createProductSchema), async (
   }
 });
 
-productRouter.get('/', async (req, res) => {
+productRouter.get('/', validateQuery(productQuerySchema), async (req, res) => {
   try {
-    const products = await productService.readAllProducts();
+    const { page, limit, include_total: includeTotal, cursor } = req.validatedQuery;
+    const { products, total, nextCursor } = await productService.readAllProducts({
+      page,
+      limit,
+      includeTotal,
+      cursor,
+    });
 
     if (products.length === 0) {
       return res.status(404).json({ error: 'No products found.' });
     }
 
-    res.status(200).json(
-      products.map(({ id, name, price, quantity }) => ({ id, name, price, quantity }))
-    );
+    const pagination = cursor === undefined
+      ? { page, limit }
+      : { cursor, limit, next_cursor: nextCursor };
+    if (total !== undefined) {
+      pagination.total = total;
+      pagination.total_pages = Math.ceil(total / limit);
+    }
+
+    res.status(200).json({
+      data: products.map(({ id, name, price, quantity }) => ({ id, name, price, quantity })),
+      pagination,
+    });
   } catch (error) {
     console.error('Error fetching products:', error);
     return res.status(500).json({ error: 'Failed to fetch products' });

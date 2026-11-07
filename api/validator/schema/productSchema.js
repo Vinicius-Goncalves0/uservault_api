@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { paginationQuerySchema } from './paginationSchema.js';
+
+export const productQuerySchema = paginationQuerySchema;
 
 export const createProductSchema = z.object({
   name: z

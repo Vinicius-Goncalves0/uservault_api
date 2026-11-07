@@ -61,7 +61,7 @@ function messagesWithStatus(status) {
   return database.tables.Messages.filter((message) => message.status === status);
 }
 
-test('POST /orders creates a pending order with server-side totals and a message', async () => {
+test('POST /orders cria pedido pendente com totais do servidor e uma mensagem', async () => {
   const product = seedProduct(database, { price: '19.90', quantity: 10 });
   const order = await createOrder(userToken, [{ product_id: product.id, quantity: 3 }]);
 
@@ -82,7 +82,7 @@ test('POST /orders creates a pending order with server-side totals and a message
   assert.equal(database.tables.Messages[0].status, 'Processing pedido');
 });
 
-test('POST /orders sums duplicated product ids and ignores user_id from the body', async () => {
+test('POST /orders soma IDs de produto duplicados e ignora user_id do corpo', async () => {
   const product = seedProduct(database, { price: '10.00' });
   const order = await createOrder(
     userToken,
@@ -99,7 +99,7 @@ test('POST /orders sums duplicated product ids and ignores user_id from the body
   assert.equal(order.order_price, 30);
 });
 
-test('POST /orders validates token, body and product existence', async () => {
+test('POST /orders valida token, corpo e existência do produto', async () => {
   const noToken = await server.request('/orders', {
     method: 'POST',
     body: { items: [{ product_id: 1, quantity: 1 }] },
@@ -129,7 +129,7 @@ test('POST /orders validates token, body and product existence', async () => {
   assert.equal(database.tables.Orders.length, 0);
 });
 
-test('GET /orders scopes regular users and shows everything to admins', async () => {
+test('GET /orders restringe usuários comuns e mostra tudo ao admin', async () => {
   const product = seedProduct(database);
   const aliceOrder = await createOrder(userToken, [{ product_id: product.id, quantity: 1 }]);
   const bobOrder = await createOrder(otherUserToken, [{ product_id: product.id, quantity: 1 }]);
@@ -139,19 +139,38 @@ test('GET /orders scopes regular users and shows everything to admins', async ()
   const admin = await server.request('/orders', { token: adminToken });
 
   assert.equal(alice.status, 200);
-  assert.deepEqual(alice.body.map((order) => order.id), [aliceOrder.id]);
-  assert.deepEqual(bob.body.map((order) => order.id), [bobOrder.id]);
-  assert.equal(admin.body.length, 2);
+  assert.deepEqual(alice.body.data.map((order) => order.id), [aliceOrder.id]);
+  assert.deepEqual(bob.body.data.map((order) => order.id), [bobOrder.id]);
+  assert.equal(admin.body.data.length, 2);
+  assert.deepEqual(admin.body.pagination, { page: 1, limit: 50 });
 });
 
-test('GET /orders returns 404 when the authenticated user has no orders', async () => {
+test('GET /orders pagina por cursor sem percorrer páginas anteriores', async () => {
+  const product = seedProduct(database, { quantity: 10 });
+  await createOrder(userToken, [{ product_id: product.id, quantity: 1 }]);
+  await createOrder(userToken, [{ product_id: product.id, quantity: 1 }]);
+  await createOrder(userToken, [{ product_id: product.id, quantity: 1 }]);
+
+  const firstPage = await server.request('/orders?cursor=0&limit=2', { token: userToken });
+  const secondPage = await server.request(
+    `/orders?cursor=${firstPage.body.pagination.next_cursor}&limit=2`,
+    { token: userToken },
+  );
+
+  assert.deepEqual(firstPage.body.data.map((order) => order.id), [1, 2]);
+  assert.deepEqual(firstPage.body.pagination, { cursor: 0, limit: 2, next_cursor: 2 });
+  assert.deepEqual(secondPage.body.data.map((order) => order.id), [3]);
+  assert.deepEqual(secondPage.body.pagination, { cursor: 2, limit: 2, next_cursor: null });
+});
+
+test('GET /orders retorna 404 quando o usuário autenticado não tem pedidos', async () => {
   const response = await server.request('/orders', { token: userToken });
 
   assert.equal(response.status, 404);
   assert.deepEqual(response.body, { error: 'No orders found.' });
 });
 
-test('GET /orders/:id returns 403 for a third party and 404/400 correctly', async () => {
+test('GET /orders/:id retorna 403 para terceiros e 404/400 corretamente', async () => {
   const product = seedProduct(database);
   const order = await createOrder(userToken, [{ product_id: product.id, quantity: 1 }]);
 
@@ -167,7 +186,7 @@ test('GET /orders/:id returns 403 for a third party and 404/400 correctly', asyn
   assert.equal(owner.body.id, order.id);
 });
 
-test('pix checkout approves, decrements stock and records the new status', async () => {
+test('checkout via Pix aprova, baixa estoque e registra o novo status', async () => {
   const product = seedProduct(database, { price: '19.90', quantity: 10 });
   const order = await createOrder(userToken, [{ product_id: product.id, quantity: 3 }]);
 
@@ -185,7 +204,7 @@ test('pix checkout approves, decrements stock and records the new status', async
   assert.equal(messagesWithStatus('Aprovado')[0].order, order.id);
 });
 
-test('card ending in 0000 is declined and never touches stock', async () => {
+test('cartão terminado em 0000 é recusado e não altera o estoque', async () => {
   const product = seedProduct(database, { quantity: 10 });
   const order = await createOrder(userToken, [{ product_id: product.id, quantity: 2 }]);
 
@@ -204,7 +223,7 @@ test('card ending in 0000 is declined and never touches stock', async () => {
   assert.equal(messagesWithStatus('Pagamento recusado').length, 1);
 });
 
-test('insufficient stock returns 409 and changes nothing', async () => {
+test('estoque insuficiente retorna 409 e não altera dados', async () => {
   const enough = seedProduct(database, { quantity: 10 });
   const short = seedProduct(database, { quantity: 1 });
   const order = await createOrder(userToken, [
@@ -224,7 +243,7 @@ test('insufficient stock returns 409 and changes nothing', async () => {
   assert.equal(database.tables.Messages.length, 1);
 });
 
-test('a second checkout of the same order returns 409 and does not decrement again', async () => {
+test('segundo checkout do mesmo pedido retorna 409 e não baixa estoque novamente', async () => {
   const product = seedProduct(database, { quantity: 10 });
   const order = await createOrder(userToken, [{ product_id: product.id, quantity: 3 }]);
 
@@ -239,7 +258,7 @@ test('a second checkout of the same order returns 409 and does not decrement aga
   assert.equal(messagesWithStatus('Aprovado').length, 1);
 });
 
-test('checkout rejects a third party and validates the payment body', async () => {
+test('checkout rejeita terceiros e valida o corpo do pagamento', async () => {
   const product = seedProduct(database);
   const order = await createOrder(userToken, [{ product_id: product.id, quantity: 1 }]);
 
@@ -259,7 +278,7 @@ test('checkout rejects a third party and validates the payment body', async () =
   assert.equal(database.tables.Orders[0].status, 'Processing pedido');
 });
 
-test('concurrent checkouts of the same order produce exactly one approval', { timeout: 10000 }, async () => {
+test('checkouts concorrentes do mesmo pedido geram exatamente uma aprovação', { timeout: 10000 }, async () => {
   const product = seedProduct(database, { quantity: 10 });
   const order = await createOrder(userToken, [{ product_id: product.id, quantity: 3 }]);
 
@@ -300,7 +319,7 @@ test('concurrent checkouts of the same order produce exactly one approval', { ti
   assert.equal(messagesWithStatus('Aprovado').length, 1);
 });
 
-test('a messaging failure rolls back order creation and checkout', async () => {
+test('falha de mensageria reverte a criação e o checkout do pedido', async () => {
   const product = seedProduct(database, { quantity: 10 });
 
   database.failNextSave('Messages', new Error('broker unavailable'));
@@ -329,7 +348,7 @@ test('a messaging failure rolls back order creation and checkout', async () => {
   assert.equal(database.tables.Orders[0].paid_at, null);
 });
 
-test('PATCH /orders/:id/status is admin-only and follows the fulfilment flow', async () => {
+test('PATCH /orders/:id/status é exclusivo de admin e segue o fluxo de entrega', async () => {
   const product = seedProduct(database, { quantity: 10 });
   const order = await createOrder(userToken, [{ product_id: product.id, quantity: 1 }]);
 
@@ -381,7 +400,7 @@ test('PATCH /orders/:id/status is admin-only and follows the fulfilment flow', a
   assert.equal(messagesWithStatus('Enviado').length, 1);
 });
 
-test('quantity above 1000 is rejected with 400', async () => {
+test('quantidade acima de 1000 é rejeitada com 400', async () => {
   const product = seedProduct(database);
   const single = await server.request('/orders', {
     method: 'POST',
@@ -404,7 +423,7 @@ test('quantity above 1000 is rejected with 400', async () => {
   assert.equal(summed.body.error, 'Quantity per product must not exceed 1000');
 });
 
-test('POST /orders enforces the maximum item count before persisting anything', async () => {
+test('POST /orders aplica o máximo de itens antes de persistir dados', async () => {
   const product = seedProduct(database);
   const tooManyItems = Array.from({ length: 51 }, () => ({
     product_id: product.id,
@@ -420,7 +439,7 @@ test('POST /orders enforces the maximum item count before persisting anything', 
   assert.equal(database.tables.Messages.length, 0);
 });
 
-test('POST /orders rejects totals beyond the supported monetary range without side effects', async () => {
+test('POST /orders rejeita totais fora do limite monetário sem efeitos colaterais', async () => {
   const product = seedProduct(database, { price: '99999999.99' });
   const response = await server.request('/orders', {
     method: 'POST',
@@ -435,7 +454,7 @@ test('POST /orders rejects totals beyond the supported monetary range without si
   assert.equal(database.tables.Messages.length, 0);
 });
 
-test('checkout cannot bypass the required order status transitions', async () => {
+test('checkout não permite ignorar as transições obrigatórias de status', async () => {
   const product = seedProduct(database);
   const order = await createOrder(userToken, [{ product_id: product.id, quantity: 1 }]);
   const prematureDelivery = await server.request(`/orders/${order.id}/status`, {

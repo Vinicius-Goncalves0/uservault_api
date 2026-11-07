@@ -23,18 +23,46 @@ before(async () => { server = await startServer(createApp); });
 after(async () => { await server.close(); });
 beforeEach(() => { database.reset(); resetTestRedis(); });
 
-test('GET /products lists product fields and returns 404 for an empty catalog', async () => {
+test('GET /products lista campos do produto e retorna 404 para catálogo vazio', async () => {
   assert.equal((await server.request('/products')).status, 404);
   seedProduct(database, { name: 'Keyboard', price: '59.90', quantity: 4 });
   const response = await server.request('/products');
 
   assert.equal(response.status, 200);
-  assert.deepEqual(response.body, [{
-    id: 1, name: 'Keyboard', price: '59.90', quantity: 4,
-  }]);
+  assert.deepEqual(response.body, {
+    data: [{ id: 1, name: 'Keyboard', price: '59.90', quantity: 4 }],
+    pagination: { page: 1, limit: 50 },
+  });
 });
 
-test('POST /products requires admin and validates name and positive numeric price', async () => {
+test('GET /products pagina resultados e valida parâmetros de paginação', async () => {
+  seedProduct(database, { name: 'Keyboard', price: '59.90' });
+  seedProduct(database, { name: 'Mouse', price: '29.90' });
+
+  const secondPage = await server.request('/products?page=2&limit=1&include_total=true');
+  const invalid = await server.request('/products?page=0&limit=101');
+
+  assert.equal(secondPage.status, 200);
+  assert.deepEqual(secondPage.body.pagination, { page: 2, limit: 1, total: 2, total_pages: 2 });
+  assert.deepEqual(secondPage.body.data.map((product) => product.name), ['Mouse']);
+  assert.equal(invalid.status, 400);
+});
+
+test('GET /products pagina por cursor sem consultar páginas anteriores', async () => {
+  seedProduct(database, { name: 'Keyboard', price: '59.90' });
+  seedProduct(database, { name: 'Mouse', price: '29.90' });
+  seedProduct(database, { name: 'Monitor', price: '199.90' });
+
+  const firstPage = await server.request('/products?cursor=0&limit=2');
+  const secondPage = await server.request(`/products?cursor=${firstPage.body.pagination.next_cursor}&limit=2`);
+
+  assert.deepEqual(firstPage.body.data.map((product) => product.name), ['Keyboard', 'Mouse']);
+  assert.deepEqual(firstPage.body.pagination, { cursor: 0, limit: 2, next_cursor: 2 });
+  assert.deepEqual(secondPage.body.data.map((product) => product.name), ['Monitor']);
+  assert.deepEqual(secondPage.body.pagination, { cursor: 2, limit: 2, next_cursor: null });
+});
+
+test('POST /products exige admin e valida nome e preço numérico positivo', async () => {
   const forbidden = await server.request('/products', {
     method: 'POST', token: userToken, body: { name: 'Mouse', price: 20 },
   });
@@ -52,7 +80,7 @@ test('POST /products requires admin and validates name and positive numeric pric
   assert.equal(database.tables.Products[0].quantity, 0);
 });
 
-test('POST /products returns a controlled error when persistence fails', async () => {
+test('POST /products retorna erro controlado quando a persistência falha', async () => {
   database.failNextSave('Products', new Error('database unavailable'));
   const originalError = console.error;
   console.error = () => {};
@@ -69,7 +97,7 @@ test('POST /products returns a controlled error when persistence fails', async (
   assert.deepEqual(response.body, { error: 'Failed to create product' });
 });
 
-test('PATCH /products/:id changes only provided fields and rejects invalid requests', async () => {
+test('PATCH /products/:id altera apenas campos enviados e rejeita requisições inválidas', async () => {
   seedProduct(database, { name: 'Mouse', price: '20.00', quantity: 3 });
   const forbidden = await server.request('/products/1', {
     method: 'PATCH', token: userToken, body: { price: 25 },
@@ -89,7 +117,7 @@ test('PATCH /products/:id changes only provided fields and rejects invalid reque
   assert.equal(database.tables.Products[0].quantity, 3);
 });
 
-test('DELETE /products/:id requires admin and distinguishes deleted from missing product', async () => {
+test('DELETE /products/:id exige admin e diferencia produto removido de inexistente', async () => {
   seedProduct(database);
   const forbidden = await server.request('/products/1', { method: 'DELETE', token: userToken });
   const deleted = await server.request('/products/1', { method: 'DELETE', token: adminToken });
@@ -100,7 +128,7 @@ test('DELETE /products/:id requires admin and distinguishes deleted from missing
   assert.equal(missing.status, 404);
 });
 
-test('stock movement allows admin entry and exit without allowing negative inventory', async () => {
+test('movimentação de estoque permite entrada e saída sem estoque negativo', async () => {
   seedProduct(database, { quantity: 5 });
   const entry = await server.request('/products/1/stock-movements', {
     method: 'PATCH', token: adminToken, body: { type: 'in', quantity: 3 },
@@ -125,7 +153,7 @@ test('stock movement allows admin entry and exit without allowing negative inven
   assert.equal(forbidden.status, 403);
 });
 
-test('stock movement rejects invalid payloads and distinguishes missing products', async () => {
+test('movimentação de estoque rejeita dados inválidos e diferencia produto inexistente', async () => {
   seedProduct(database, { quantity: 2 });
   const invalid = await server.request('/products/1/stock-movements', {
     method: 'PATCH', token: adminToken, body: { type: 'sideways', quantity: 1.5 },

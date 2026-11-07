@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import { MoreThan } from 'typeorm';
 import { AppDataSource } from '../config/data-source.js';
 import { obterClienteRedis } from '../config/redis.js';
 
@@ -19,8 +20,28 @@ export async function createUser({ name, password }) {
   return userRepo.save(newUser);
 }
 
-export async function readAllUsers() {
-  return userRepo.find();
+export async function readAllUsers({
+  page = 1,
+  limit = 50,
+  includeTotal = false,
+  cursor,
+} = {}) {
+  const usesCursor = cursor !== undefined;
+  const results = await userRepo.find({
+    where: usesCursor ? { id: MoreThan(cursor) } : {},
+    order: { id: 'ASC' },
+    skip: usesCursor ? 0 : (page - 1) * limit,
+    take: usesCursor ? limit + 1 : limit,
+  });
+  const total = includeTotal ? await userRepo.count() : undefined;
+  const hasNextPage = usesCursor && results.length > limit;
+  const users = hasNextPage ? results.slice(0, limit) : results;
+
+  return {
+    users,
+    total,
+    nextCursor: hasNextPage ? users.at(-1).id : null,
+  };
 }
 
 export async function updateUser(userId, { name, password }) {

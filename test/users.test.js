@@ -34,7 +34,7 @@ beforeEach(() => {
   resetTestRedis();
 });
 
-test('POST /users creates a user and stores a bcrypt hash, never the password in response', async () => {
+test('POST /users cria usuário e armazena hash bcrypt sem expor a senha', async () => {
   const response = await server.request('/users', {
     method: 'POST',
     body: { name: 'Carol', password: 'Senha@123' },
@@ -46,7 +46,7 @@ test('POST /users creates a user and stores a bcrypt hash, never the password in
   assert.equal(database.tables.Users[0].role, 'user');
 });
 
-test('POST /users rejects missing or invalid fields', async () => {
+test('POST /users rejeita campos ausentes ou inválidos', async () => {
   const missing = await server.request('/users', { method: 'POST', body: { name: 'Carol' } });
   const weakPassword = await server.request('/users', {
     method: 'POST',
@@ -59,7 +59,7 @@ test('POST /users rejects missing or invalid fields', async () => {
   assert.equal(database.tables.Users.length, 0);
 });
 
-test('GET /users/all requires a valid token and omits password hashes', async () => {
+test('GET /users/all exige token válido e omite hashes de senha', async () => {
   seedUser(database, { id: 1, name: 'Alice' });
   seedUser(database, { id: 2, name: 'Bob' });
 
@@ -68,13 +68,33 @@ test('GET /users/all requires a valid token and omits password hashes', async ()
 
   assert.equal(anonymous.status, 401);
   assert.equal(listed.status, 200);
-  assert.deepEqual(listed.body, [
-    { id: 1, name: 'Alice' },
-    { id: 2, name: 'Bob' },
-  ]);
+  assert.deepEqual(listed.body, {
+    data: [
+      { id: 1, name: 'Alice' },
+      { id: 2, name: 'Bob' },
+    ],
+    pagination: { page: 1, limit: 50 },
+  });
 });
 
-test('PATCH /users/:id only allows self or admin and invalidates the existing token', async () => {
+test('GET /users/all pagina por cursor sem expor hashes de senha', async () => {
+  seedUser(database, { id: 1, name: 'Alice' });
+  seedUser(database, { id: 2, name: 'Bob' });
+  seedUser(database, { id: 3, name: 'Carol' });
+
+  const firstPage = await server.request('/users/all?cursor=0&limit=2', { token: userToken });
+  const secondPage = await server.request(
+    `/users/all?cursor=${firstPage.body.pagination.next_cursor}&limit=2`,
+    { token: userToken },
+  );
+
+  assert.deepEqual(firstPage.body.data.map((user) => user.name), ['Alice', 'Bob']);
+  assert.deepEqual(firstPage.body.pagination, { cursor: 0, limit: 2, next_cursor: 2 });
+  assert.deepEqual(secondPage.body.data.map((user) => user.name), ['Carol']);
+  assert.deepEqual(secondPage.body.pagination, { cursor: 2, limit: 2, next_cursor: null });
+});
+
+test('PATCH /users/:id permite apenas o próprio usuário ou admin e invalida o token', async () => {
   seedUser(database, { id: 1, name: 'Alice' });
 
   const forbidden = await server.request('/users/1', {
@@ -92,7 +112,7 @@ test('PATCH /users/:id only allows self or admin and invalidates the existing to
   assert.equal(revoked.status, 401);
 });
 
-test('PATCH /users/:id validates the ID and requires at least one field', async () => {
+test('PATCH /users/:id valida o ID e exige ao menos um campo', async () => {
   const invalidId = await server.request('/users/nope', {
     method: 'PATCH', token: userToken, body: { name: 'Alice' },
   });
@@ -104,7 +124,7 @@ test('PATCH /users/:id validates the ID and requires at least one field', async 
   assert.equal(emptyUpdate.status, 400);
 });
 
-test('DELETE /users/:id only allows self or admin and revokes sessions', async () => {
+test('DELETE /users/:id permite apenas o próprio usuário ou admin e revoga sessões', async () => {
   seedUser(database, { id: 1, name: 'Alice' });
 
   const forbidden = await server.request('/users/1', { method: 'DELETE', token: otherUserToken });
@@ -117,7 +137,7 @@ test('DELETE /users/:id only allows self or admin and revokes sessions', async (
   assert.equal(revoked.status, 401);
 });
 
-test('DELETE /users/:id returns 400 for invalid IDs and 404 for missing users', async () => {
+test('DELETE /users/:id retorna 400 para IDs inválidos e 404 para usuários inexistentes', async () => {
   const invalidId = await server.request('/users/0', { method: 'DELETE', token: userToken });
   const missing = await server.request('/users/55', { method: 'DELETE', token: adminToken });
 

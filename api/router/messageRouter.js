@@ -17,16 +17,29 @@ messageRouter.get('/', validateAuth, validateQuery(messageQuerySchema), async (r
     return res.status(403).json({ error: 'Access denied!' });
   }
 
-  const { order_id: orderId, status } = req.validatedQuery;
+  const { order_id: orderId, status, page, limit, include_total: includeTotal, cursor } = req.validatedQuery;
 
   try {
-    const messages = await messageService.readAllMessages({ orderId, status });
+    const { messages, total, nextCursor } = await messageService.readAllMessages({
+      orderId, status, page, limit, includeTotal, cursor,
+    });
 
     if (messages.length === 0) {
       return res.status(404).json({ error: 'No messages found.' });
     }
 
-    return res.status(200).json(messages.map(toMessageResponse));
+    const pagination = cursor === undefined
+      ? { page, limit }
+      : { cursor, limit, next_cursor: nextCursor };
+    if (total !== undefined) {
+      pagination.total = total;
+      pagination.total_pages = Math.ceil(total / limit);
+    }
+
+    return res.status(200).json({
+      data: messages.map(toMessageResponse),
+      pagination,
+    });
   } catch (error) {
     console.error('Error fetching messages:', error);
     return res.status(500).json({ error: 'Failed to fetch messages' });

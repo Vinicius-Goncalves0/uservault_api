@@ -5,7 +5,8 @@ import {
   createOrderSchema,
   updateOrderStatusSchema,
 } from '../validator/schema/orderSchema.js';
-import { accessValidator, isValidId, validateBody } from '../validator/validator.js';
+import { paginationQuerySchema } from '../validator/schema/paginationSchema.js';
+import { accessValidator, isValidId, validateBody, validateQuery } from '../validator/validator.js';
 import { validateAuth } from '../middleware/authMiddleware.js';
 
 import * as orderService from '../service/orderService.js';
@@ -48,15 +49,29 @@ orderRouter.post('/', validateAuth, validateBody(createOrderSchema), async (req,
   }
 });
 
-orderRouter.get('/', validateAuth, async (req, res) => {
+orderRouter.get('/', validateAuth, validateQuery(paginationQuerySchema), async (req, res) => {
   try {
-    const orders = await orderService.readOrders(req.loggedUser);
+    const { page, limit, include_total: includeTotal, cursor } = req.validatedQuery;
+    const { orders, total, nextCursor } = await orderService.readOrders(req.loggedUser, {
+      page, limit, includeTotal, cursor,
+    });
 
     if (orders.length === 0) {
       return res.status(404).json({ error: 'No orders found.' });
     }
 
-    return res.status(200).json(orders);
+    const pagination = cursor === undefined
+      ? { page, limit }
+      : { cursor, limit, next_cursor: nextCursor };
+    if (total !== undefined) {
+      pagination.total = total;
+      pagination.total_pages = Math.ceil(total / limit);
+    }
+
+    return res.status(200).json({
+      data: orders,
+      pagination,
+    });
   } catch (error) {
     console.error('Error fetching orders:', error);
     return res.status(500).json({ error: 'Failed to fetch orders' });

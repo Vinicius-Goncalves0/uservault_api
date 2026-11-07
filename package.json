@@ -8,6 +8,10 @@
     "dev": "node --watch api/server.js",
     "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\"",
     "test:spec": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec \"test/**/*.test.js\"",
+    "test:integration": "node --disable-warning=ExperimentalWarning --test \"test/integration/**/*.js\"",
+    "test:load": "node scripts/load-health.js",
+    "seed:load": "node scripts/seed-load-data.js",
+    "clean:load": "node scripts/clean-load-data.js",
     "postinstall": "prisma skills sync || exit 0"
   },
   "keywords": [],
