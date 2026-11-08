@@ -7,6 +7,9 @@ import pg from 'pg';
 const { Client } = pg;
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
+const ssl = process.env.TEST_DATABASE_SSL === 'false'
+  ? false
+  : { rejectUnauthorized: false };
 
 if (!databaseUrl) {
   throw new Error(
@@ -30,7 +33,7 @@ async function expectForeignKeyViolation(client, query) {
 test('models persistem defaults, precisão e chaves estrangeiras no PostgreSQL', async (t) => {
   const client = new Client({
     connectionString: databaseUrl,
-    ssl: { rejectUnauthorized: false },
+    ssl,
   });
 
   await client.connect();

@@ -82,6 +82,39 @@ Ao criar um pedido, a API verifica os produtos, calcula o preço e registra o st
 
 Após aprovação, a API marca o pedido como `Aprovado`, registra `paid_at`, baixa o estoque atomicamente e grava um evento. As transições administrativas seguintes são `Em separação` → `Enviado` → `Em rota de entrega` → `Entregue`. Recusas ficam no status `Pagamento recusado`. Eventos são consultados pelas rotas `/messages`.
 
+### Paginação das listagens
+
+As rotas `GET /users/all`, `GET /products`, `GET /orders` e `GET /messages` retornam os registros no formato abaixo:
+
+```json
+{
+  "data": [],
+  "pagination": {
+    "page": 1,
+    "limit": 50
+  }
+}
+```
+
+Os parâmetros de consulta disponíveis são:
+
+| Parâmetro | Tipo e padrão | Descrição |
+| --- | --- | --- |
+| `page` | inteiro positivo; padrão `1` | Página usada na paginação por offset. |
+| `limit` | inteiro de `1` a `100`; padrão `50` | Número máximo de registros retornados. |
+| `include_total` | `true` ou `false`; padrão `false` | Quando `true`, inclui `total` e `total_pages` em `pagination`. Requer uma contagem adicional no banco. |
+| `cursor` | inteiro não negativo | Ativa a paginação por cursor. Use o `next_cursor` retornado pela página anterior. |
+
+Use `page` para navegação comum, por exemplo `GET /products?page=2&limit=20`. Para percorrer grandes volumes sem o custo de páginas anteriores, use cursor:
+
+```http
+GET /orders?cursor=0&limit=50
+```
+
+Nesse modo, a resposta contém `pagination.cursor`, `pagination.limit` e `pagination.next_cursor`. Enquanto `next_cursor` não for `null`, envie seu valor na próxima requisição. `cursor` tem precedência sobre `page`; `include_total=true` continua podendo ser usado nos dois modos.
+
+`GET /messages` também aceita os filtros `order_id` e `status`, que podem ser combinados com qualquer opção de paginação.
+
 ## Infraestrutura
 
 - `api/server.js` inicializa as dependências e inicia o Express criado por `api/app.js`.
@@ -98,4 +131,20 @@ No Compose, o Redis não persiste dados. Se ele reiniciar, sessões existentes d
 npm test
 ```
 
-Os testes cobrem autenticação/invalidação de tokens, pedidos, mensagens e gateway de pagamento.
+Os testes unitários usam banco e Redis em memória e cobrem autenticação, invalidação de tokens, pedidos, mensagens, paginação e gateway de pagamento.
+
+Para validar o esquema em um PostgreSQL exclusivo de testes, configure `TEST_DATABASE_URL` e execute:
+
+```powershell
+npm run test:integration
+```
+
+Não use o banco de produção nessa suíte: ela cria registros dentro de uma transação e depende do esquema definido em `database/init/001-schema.sql` e `db/schema.sql`.
+
+Para exercitar criação de pedidos, checkout e baixas de estoque concorrentes contra a API e um banco de testes, inicie a stack, configure `TEST_DATABASE_URL` e execute:
+
+```powershell
+npm run test:load:writes
+```
+
+O teste cria dados com o prefixo `load-test-`, verifica estoque final e contagens de pedidos/mensagens aprovados e remove seus dados ao terminar. Ajuste `LOAD_WRITE_REQUESTS` (padrão `20`) e `LOAD_WRITE_CONCURRENCY` (padrão `5`) conforme a capacidade do ambiente.
