@@ -1,4 +1,5 @@
 import { AppDataSource } from '../config/data-source.js';
+import { MoreThan } from 'typeorm';
 
 function getMessageRepository(manager = null) {
   return manager
@@ -22,7 +23,14 @@ export async function publishMessage({ orderId, status, manager = null }) {
   return savedMessage;
 }
 
-export async function readAllMessages({ orderId, status } = {}) {
+export async function readAllMessages({
+  orderId,
+  status,
+  page = 1,
+  limit = 50,
+  includeTotal = false,
+  cursor,
+} = {}) {
   const messageRepo = getMessageRepository();
   const where = {};
 
@@ -33,14 +41,28 @@ export async function readAllMessages({ orderId, status } = {}) {
   if (status !== undefined) {
     where.status = status;
   }
+  const usesCursor = cursor !== undefined;
+  if (usesCursor) {
+    where.id = MoreThan(cursor);
+  }
 
-  return messageRepo.find({
+  const results = await messageRepo.find({
     where,
-    order: {
-      update_status_date: 'DESC',
-      id: 'DESC',
-    },
+    order: usesCursor ? { id: 'ASC' } : { update_status_date: 'DESC', id: 'DESC' },
+    skip: usesCursor ? 0 : (page - 1) * limit,
+    take: usesCursor ? limit + 1 : limit,
   });
+  const totalWhere = { ...where };
+  delete totalWhere.id;
+  const total = includeTotal ? await messageRepo.count({ where: totalWhere }) : undefined;
+  const hasNextPage = usesCursor && results.length > limit;
+  const messages = hasNextPage ? results.slice(0, limit) : results;
+
+  return {
+    messages,
+    total,
+    nextCursor: hasNextPage ? messages.at(-1).id : null,
+  };
 }
 
 export async function readMessageById(messageId) {

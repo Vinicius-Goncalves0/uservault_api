@@ -6,7 +6,7 @@ import { authorizePayment } from '../api/integration/paymentGateway.js';
 const UUID_PATTERN = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const APPROVED_CARD = '4111111111111111';
 
-test('gateway approves pix with a pix_<uuid> transaction id', async () => {
+test('gateway aprova Pix com identificador de transação pix_<uuid>', async () => {
   const payment = await authorizePayment({ amount: 44.8, method: 'pix' });
 
   assert.equal(payment.approved, true);
@@ -15,7 +15,7 @@ test('gateway approves pix with a pix_<uuid> transaction id', async () => {
   assert.match(payment.transactionId, new RegExp(`^pix_${UUID_PATTERN}$`));
 });
 
-test('gateway approves boleto with a boleto_<uuid> transaction id', async () => {
+test('gateway aprova boleto com identificador de transação boleto_<uuid>', async () => {
   const payment = await authorizePayment({ amount: 44.8, method: 'boleto' });
 
   assert.equal(payment.approved, true);
@@ -23,7 +23,7 @@ test('gateway approves boleto with a boleto_<uuid> transaction id', async () => 
   assert.match(payment.transactionId, new RegExp(`^boleto_${UUID_PATTERN}$`));
 });
 
-test('gateway approves a regular card with a card_<uuid> transaction id', async () => {
+test('gateway aprova cartão válido com identificador de transação card_<uuid>', async () => {
   const payment = await authorizePayment({
     amount: 44.8,
     method: 'card',
@@ -36,7 +36,7 @@ test('gateway approves a regular card with a card_<uuid> transaction id', async 
   assert.match(payment.transactionId, new RegExp(`^card_${UUID_PATTERN}$`));
 });
 
-test('gateway declines a card ending in 0000', async () => {
+test('gateway recusa cartão terminado em 0000', async () => {
   const payment = await authorizePayment({
     amount: 44.8,
     method: 'card',
@@ -51,7 +51,7 @@ test('gateway declines a card ending in 0000', async () => {
   });
 });
 
-test('gateway declines a card above the 10000 limit and approves the boundary', async () => {
+test('gateway recusa cartão acima de 10000 e aprova o valor limite', async () => {
   const overLimit = await authorizePayment({
     amount: 10000.01,
     method: 'card',
@@ -69,7 +69,7 @@ test('gateway declines a card above the 10000 limit and approves the boundary', 
   assert.equal(atLimit.approved, true);
 });
 
-test('gateway declines an unsupported payment method', async () => {
+test('gateway recusa método de pagamento não suportado', async () => {
   const payment = await authorizePayment({ amount: 10, method: 'bitcoin' });
 
   assert.equal(payment.approved, false);
@@ -78,7 +78,7 @@ test('gateway declines an unsupported payment method', async () => {
   assert.equal(payment.transactionId, null);
 });
 
-test('gateway represents network failures as status error without external calls', async () => {
+test('gateway representa falhas de rede com status de erro sem chamadas externas', async () => {
   const payment = await authorizePayment({
     amount: 10,
     method: 'card',

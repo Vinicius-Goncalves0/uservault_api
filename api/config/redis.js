@@ -6,6 +6,10 @@ let conectando = false;
 // Variável global para mock (definida pelos testes antes de importar a app)
 globalThis.__MOCK_REDIS__ = globalThis.__MOCK_REDIS__ || null;
 
+export function configurarClienteRedis(cliente) {
+  clienteRedis = cliente;
+}
+
 function obterClienteRedis() {
   if (globalThis.__MOCK_REDIS__) {
     return globalThis.__MOCK_REDIS__;
